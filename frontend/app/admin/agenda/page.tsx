@@ -1,72 +1,121 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { 
-  CalendarDays, 
-  Plus, 
-  Search, 
-  Edit3, 
-  Trash2, 
-  Calendar, 
-  MapPin, 
-  X,
-  CheckCircle2,
-  Clock
-} from 'lucide-react';
-import { fetchAgenda, createAgenda, updateAgenda, deleteAgenda } from '@/lib/api';
+import toast from 'react-hot-toast';
+import { Plus, Search, Edit3, Trash2, X } from 'lucide-react';
+import {
+  fetchAgenda,
+  createAgenda,
+  updateAgenda,
+  deleteAgenda,
+  getErrorMessage,
+  AgendaItem,
+} from '@/lib/api';
+
+type AgendaStatus = AgendaItem['status'];
+
+type AgendaForm = {
+  judul: string;
+  deskripsi: string;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+  lokasi: string;
+  kategori: string;
+  status: AgendaStatus;
+};
+
+const KATEGORI_OPTIONS = ['Keagamaan', 'PSMB', 'Akademik', 'Umum'];
+
+const STATUS_FILTERS: { label: string; value: 'all' | AgendaStatus }[] = [
+  { label: 'Semua', value: 'all' },
+  { label: 'Sedang Berjalan', value: 'ongoing' },
+  { label: 'Akan Datang', value: 'upcoming' },
+  { label: 'Selesai', value: 'done' },
+];
+
+const STATUS_STYLE: Record<AgendaStatus, string> = {
+  ongoing: 'bg-amber-100 text-amber-900',
+  upcoming: 'bg-emerald-100 text-emerald-800',
+  done: 'bg-gray-100 text-gray-600',
+};
+
+const STATUS_LABEL: Record<AgendaStatus, string> = {
+  ongoing: 'Sedang Berjalan',
+  upcoming: 'Akan Datang',
+  done: 'Selesai',
+};
+
+// Lokasi bawaan form baru. Atur lewat NEXT_PUBLIC_DEFAULT_LOCATION; kosong = tidak terisi otomatis.
+const DEFAULT_LOCATION = process.env.NEXT_PUBLIC_DEFAULT_LOCATION ?? '';
+
+// Tanggal lokal (WIB) format YYYY-MM-DD. toISOString() memakai UTC dan bisa mundur sehari.
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
+
+const emptyForm = (): AgendaForm => ({
+  judul: '',
+  deskripsi: '',
+  tanggal_mulai: todayLocal(),
+  tanggal_selesai: '',
+  lokasi: DEFAULT_LOCATION,
+  kategori: KATEGORI_OPTIONS[0],
+  status: 'upcoming',
+});
+
+const dateOnly = (value?: string | null) => (value ? value.slice(0, 10) : '');
 
 export default function AdminAgendaPage() {
-  const [agendaList, setAgendaList] = useState<any[]>([]);
+  const [agendaList, setAgendaList] = useState<AgendaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | AgendaStatus>('all');
 
-  // Modal State
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<any | null>(null);
-  const [formData, setFormData] = useState({
-    judul: '',
-    deskripsi: '',
-    tanggal_mulai: '',
-    tanggal_selesai: '',
-    lokasi: '',
-    kategori: 'Keagamaan',
-    status: 'upcoming',
-  });
+  const [editingItem, setEditingItem] = useState<AgendaItem | null>(null);
+  const [formData, setFormData] = useState<AgendaForm>(emptyForm);
+  const [saving, setSaving] = useState(false);
+
+  // Fetch di dalam effect lewat .then(): setState hanya dipanggil di callback, bukan sinkron.
+  // `reload()` menaikkan reloadKey sehingga data diambil ulang dari server.
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((k) => k + 1);
 
   useEffect(() => {
-    fetchAgenda()
+    let cancelled = false;
+    fetchAgenda({ limit: 100 })
       .then((data) => {
-        if (Array.isArray(data)) setAgendaList(data);
+        if (cancelled) return;
+        // Terbaru di atas
+        setAgendaList([...data].sort((a, b) => b.tanggal_mulai.localeCompare(a.tanggal_mulai)));
+        setLoadError('');
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((err) => {
+        if (!cancelled) setLoadError(getErrorMessage(err, 'Gagal memuat agenda'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const handleOpenCreate = () => {
     setEditingItem(null);
-    setFormData({
-      judul: '',
-      deskripsi: '',
-      tanggal_mulai: new Date().toISOString().slice(0, 10),
-      tanggal_selesai: '',
-      lokasi: 'PP Salafi Al-Fatich Surabaya',
-      kategori: 'Keagamaan',
-      status: 'upcoming',
-    });
+    setFormData(emptyForm());
     setModalOpen(true);
   };
 
-  const handleOpenEdit = (item: any) => {
+  const handleOpenEdit = (item: AgendaItem) => {
     setEditingItem(item);
     setFormData({
       judul: item.judul,
-      deskripsi: item.deskripsi || '',
-      tanggal_mulai: item.tanggal_mulai ? item.tanggal_mulai.slice(0, 10) : '',
-      tanggal_selesai: item.tanggal_selesai ? item.tanggal_selesai.slice(0, 10) : '',
-      lokasi: item.lokasi || '',
-      kategori: item.kategori || 'Keagamaan',
-      status: item.status || 'upcoming',
+      deskripsi: item.deskripsi ?? '',
+      tanggal_mulai: dateOnly(item.tanggal_mulai),
+      tanggal_selesai: dateOnly(item.tanggal_selesai),
+      lokasi: item.lokasi ?? '',
+      kategori: item.kategori ?? KATEGORI_OPTIONS[0],
+      status: item.status,
     });
     setModalOpen(true);
   };
@@ -75,32 +124,44 @@ export default function AdminAgendaPage() {
     if (!confirm('Hapus kegiatan/agenda ini?')) return;
     try {
       await deleteAgenda(id);
-    } catch {}
-    setAgendaList(prev => prev.filter(a => a.id !== id));
+      toast.success('Agenda dihapus');
+      reload();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menghapus agenda'));
+    }
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.judul || !formData.tanggal_mulai) return;
-
-    if (editingItem) {
-      try {
-        await updateAgenda(editingItem.id, formData);
-      } catch {}
-      setAgendaList(prev => prev.map(a => a.id === editingItem.id ? { ...a, ...formData } : a));
-    } else {
-      const newItem = { id: Date.now(), ...formData };
-      try {
-        await createAgenda(formData);
-      } catch {}
-      setAgendaList(prev => [newItem, ...prev]);
+    if (!formData.judul.trim() || !formData.tanggal_mulai) return;
+    if (formData.tanggal_selesai && formData.tanggal_selesai < formData.tanggal_mulai) {
+      toast.error('Tanggal selesai tidak boleh sebelum tanggal mulai');
+      return;
     }
-    setModalOpen(false);
+
+    setSaving(true);
+    try {
+      const payload = { ...formData, tanggal_selesai: formData.tanggal_selesai || null };
+      if (editingItem) {
+        await updateAgenda(editingItem.id, payload);
+      } else {
+        await createAgenda(payload);
+      }
+      toast.success(editingItem ? 'Agenda diperbarui' : 'Agenda ditambahkan');
+      setModalOpen(false);
+      reload(); // data selalu diambil dari server
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyimpan agenda'));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const filtered = agendaList.filter(a => {
+  const keyword = search.toLowerCase();
+  const filtered = agendaList.filter((a) => {
     const matchStatus = statusFilter === 'all' || a.status === statusFilter;
-    const matchSearch = a.judul.toLowerCase().includes(search.toLowerCase()) || (a.lokasi && a.lokasi.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch =
+      a.judul.toLowerCase().includes(keyword) || (a.lokasi?.toLowerCase().includes(keyword) ?? false);
     return matchStatus && matchSearch;
   });
 
@@ -131,32 +192,33 @@ export default function AdminAgendaPage() {
           <input
             type="text"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari judul kegiatan atau lokasi..."
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-green-600"
           />
         </div>
         <div className="flex gap-2">
-          {[
-            { label: 'Semua', value: 'all' },
-            { label: 'Sedang Berjalan', value: 'ongoing' },
-            { label: 'Akan Datang', value: 'upcoming' },
-            { label: 'Selesai', value: 'done' },
-          ].map(st => (
+          {STATUS_FILTERS.map((st) => (
             <button
               key={st.value}
               onClick={() => setStatusFilter(st.value)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                statusFilter === st.value
-                  ? 'bg-green-700 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${statusFilter === st.value ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
             >
               {st.label}
             </button>
           ))}
         </div>
       </div>
+
+      {loadError && (
+        <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs px-4 py-3 flex items-center justify-between gap-4">
+          <span>{loadError}</span>
+          <button onClick={reload} className="font-bold underline">
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
@@ -174,51 +236,57 @@ export default function AdminAgendaPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-sm">Memuat data agenda...</td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-sm">Belum ada agenda. Klik &ldquo;Tambah Agenda Baru&rdquo; untuk memulai.</td></tr>
-              ) : filtered.map(item => (
-                <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
-                  <td className="px-6 py-4 font-bold text-gray-900 max-w-xs">
-                    {item.judul}
-                  </td>
-                  <td className="px-6 py-4 font-medium text-gray-700">
-                    {item.tanggal_mulai ? item.tanggal_mulai.slice(0, 10) : ''}
-                    {item.tanggal_selesai && ` s/d ${item.tanggal_selesai.slice(0, 10)}`}
-                  </td>
-                  <td className="px-6 py-4 text-gray-600">{item.lokasi || '-'}</td>
-                  <td className="px-6 py-4">
-                    <span className="px-2.5 py-1 bg-green-50 text-green-800 rounded-full text-[11px] font-bold">
-                      {item.kategori || 'Umum'}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                      item.status === 'ongoing'
-                        ? 'bg-amber-100 text-amber-900'
-                        : item.status === 'done'
-                        ? 'bg-gray-100 text-gray-600'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}>
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <button
-                      onClick={() => handleOpenEdit(item)}
-                      className="p-1.5 rounded-lg text-gray-500 hover:bg-green-50 hover:text-green-700"
-                    >
-                      <Edit3 size={15} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(item.id)}
-                      className="p-1.5 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-700"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-sm">
+                    Memuat data agenda...
                   </td>
                 </tr>
-              ))}
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-sm">
+                    {loadError
+                      ? 'Data tidak dapat ditampilkan.'
+                      : 'Belum ada agenda. Klik “Tambah Agenda Baru” untuk memulai.'}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                    <td className="px-6 py-4 font-bold text-gray-900 max-w-xs">{item.judul}</td>
+                    <td className="px-6 py-4 font-medium text-gray-700">
+                      {dateOnly(item.tanggal_mulai)}
+                      {item.tanggal_selesai && ` s/d ${dateOnly(item.tanggal_selesai)}`}
+                    </td>
+                    <td className="px-6 py-4 text-gray-600">{item.lokasi || '-'}</td>
+                    <td className="px-6 py-4">
+                      <span className="px-2.5 py-1 bg-green-50 text-green-800 rounded-full text-[11px] font-bold">
+                        {item.kategori || 'Umum'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[item.status]}`}>
+                        {STATUS_LABEL[item.status]}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-2">
+                      <button
+                        onClick={() => handleOpenEdit(item)}
+                        aria-label={`Edit ${item.judul}`}
+                        className="p-1.5 rounded-lg text-gray-500 hover:bg-green-50 hover:text-green-700"
+                      >
+                        <Edit3 size={15} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(item.id)}
+                        aria-label={`Hapus ${item.judul}`}
+                        className="p-1.5 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -232,7 +300,11 @@ export default function AdminAgendaPage() {
               <h3 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
                 {editingItem ? 'Edit Agenda' : 'Tambah Agenda Baru'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-full">
+              <button
+                onClick={() => setModalOpen(false)}
+                aria-label="Tutup"
+                className="p-1 text-gray-400 hover:bg-gray-100 rounded-full"
+              >
                 <X size={20} />
               </button>
             </div>
@@ -243,8 +315,9 @@ export default function AdminAgendaPage() {
                 <input
                   type="text"
                   required
+                  maxLength={200}
                   value={formData.judul}
-                  onChange={e => setFormData({ ...formData, judul: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, judul: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-green-600"
                 />
               </div>
@@ -256,7 +329,7 @@ export default function AdminAgendaPage() {
                     type="date"
                     required
                     value={formData.tanggal_mulai}
-                    onChange={e => setFormData({ ...formData, tanggal_mulai: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, tanggal_mulai: e.target.value })}
                     className="w-full px-4 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-green-600"
                   />
                 </div>
@@ -264,8 +337,9 @@ export default function AdminAgendaPage() {
                   <label className="block text-xs font-bold text-gray-700 mb-1">Tanggal Selesai</label>
                   <input
                     type="date"
+                    min={formData.tanggal_mulai}
                     value={formData.tanggal_selesai}
-                    onChange={e => setFormData({ ...formData, tanggal_selesai: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, tanggal_selesai: e.target.value })}
                     className="w-full px-4 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-green-600"
                   />
                 </div>
@@ -276,20 +350,21 @@ export default function AdminAgendaPage() {
                   <label className="block text-xs font-bold text-gray-700 mb-1">Kategori</label>
                   <select
                     value={formData.kategori}
-                    onChange={e => setFormData({ ...formData, kategori: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, kategori: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-xs bg-white"
                   >
-                    <option value="Keagamaan">Keagamaan</option>
-                    <option value="PSMB">PSMB</option>
-                    <option value="Akademik">Akademik</option>
-                    <option value="Umum">Umum</option>
+                    {KATEGORI_OPTIONS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
                   <select
                     value={formData.status}
-                    onChange={e => setFormData({ ...formData, status: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as AgendaStatus })}
                     className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-xs bg-white"
                   >
                     <option value="upcoming">Akan Datang</option>
@@ -303,8 +378,9 @@ export default function AdminAgendaPage() {
                 <label className="block text-xs font-bold text-gray-700 mb-1">Lokasi Kegiatan</label>
                 <input
                   type="text"
+                  maxLength={200}
                   value={formData.lokasi}
-                  onChange={e => setFormData({ ...formData, lokasi: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, lokasi: e.target.value })}
                   placeholder="Masjid Jami' Al-Fatich"
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-green-600"
                 />
@@ -315,7 +391,7 @@ export default function AdminAgendaPage() {
                 <textarea
                   rows={3}
                   value={formData.deskripsi}
-                  onChange={e => setFormData({ ...formData, deskripsi: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-green-600"
                 />
               </div>
@@ -330,9 +406,10 @@ export default function AdminAgendaPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold shadow-md"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Simpan Agenda
+                  {saving ? 'Menyimpan...' : 'Simpan Agenda'}
                 </button>
               </div>
             </form>

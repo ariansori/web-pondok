@@ -1,37 +1,53 @@
 import axios from 'axios';
 import { getStoredAuth } from './auth';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5500/api';
+// Production wajib mengisi NEXT_PUBLIC_API_URL. Fallback hanya untuk development lokal.
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5500/api');
+
+if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_API_URL) {
+  console.error('NEXT_PUBLIC_API_URL belum diset');
+}
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
 
-// Request interceptor to automatically attach JWT token for authenticated requests
+// Lampirkan JWT otomatis untuk request yang butuh autentikasi
 api.interceptors.request.use((config) => {
   const auth = getStoredAuth();
-  if (auth && auth.token) {
+  if (auth?.token) {
     config.headers.Authorization = `Bearer ${auth.token}`;
   }
   return config;
-}, (error) => {
-  return Promise.reject(error);
 });
 
-// Response interceptor for consistent response data handling
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    // If 401 Unauthorized occurs on admin route, we can notify or handle gracefully
-    return Promise.reject(error);
-  }
-);
+/** Ambil pesan error dari response backend, atau fallback bila tidak ada. */
+export const getErrorMessage = (err: unknown, fallback = 'Terjadi kesalahan'): string =>
+  axios.isAxiosError(err) ? (err.response?.data?.message as string | undefined) ?? fallback : fallback;
 
 // ── Types ──
+
+/** Bentuk response sukses dari backend: { success, message?, data } */
+export interface ApiResponse<T = unknown> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
+/** Objek JSON bebas, untuk endpoint yang strukturnya belum dipetakan. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type DynamicRecord = Record<string, any>;
+
+export interface PaginationMeta {
+  page?: number;
+  limit?: number;
+  total?: number;
+  totalPages?: number;
+}
 
 export interface AgendaItem {
   id: number;
@@ -86,6 +102,9 @@ export interface GaleriItem {
   created_at?: string;
 }
 
+export type ForumQAStatus = 'pending' | 'answered' | 'closed';
+
+/** Bentuk lengkap (admin). */
 export interface ForumQAItem {
   id: number;
   penanya: string;
@@ -94,11 +113,14 @@ export interface ForumQAItem {
   jawaban?: string | null;
   dijawab_oleh?: string | null;
   dijawab_at?: string | null;
-  status: 'pending' | 'answered' | 'dijawab' | 'closed' | 'ditolak';
+  status: ForumQAStatus;
   verified: boolean | number;
   created_at?: string;
   updated_at?: string;
 }
+
+/** Bentuk publik: tanpa email. */
+export type ForumQAPublicItem = Omit<ForumQAItem, 'email' | 'updated_at'>;
 
 export interface BahtsuItem {
   id: number;
@@ -109,6 +131,15 @@ export interface BahtsuItem {
   file_url?: string | null;
   download_count?: number;
   created_at?: string;
+}
+
+/** Input form: boleh mengirim deskripsi langsung atau field terstruktur. */
+export interface BahtsuInput
+  extends Partial<Pick<BahtsuItem, 'judul' | 'kategori' | 'tahun' | 'deskripsi' | 'file_url'>> {
+  tashawwur?: string;
+  hukum?: string;
+  dalil?: string;
+  referensi?: string;
 }
 
 export interface PSMBItem {
@@ -133,6 +164,9 @@ export interface PSMBItem {
   updated_at?: string;
 }
 
+/** Data pendaftaran dari form publik (status diatur server). */
+export type PSMBInput = Partial<Omit<PSMBItem, 'id' | 'status' | 'created_at' | 'updated_at'>>;
+
 export interface LembagaItem {
   id: number | string;
   nama: string;
@@ -142,6 +176,24 @@ export interface LembagaItem {
   kurikulum?: string | string[];
   icon?: string;
   sort_order?: number;
+  aktif?: boolean | number;
+}
+
+export interface UserItem {
+  id: number;
+  email: string;
+  nama: string;
+  role: string;
+  aktif?: boolean | number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UserInput {
+  email?: string;
+  nama?: string;
+  role?: string;
+  password?: string;
   aktif?: boolean | number;
 }
 
@@ -155,6 +207,14 @@ export interface AdminStats {
   pendingQA: number;
   totalBahtsu: number;
   totalGaleri: number;
+}
+
+export interface StatInput {
+  id?: number;
+  label?: string;
+  value: number;
+  icon?: string;
+  sort_order?: number;
 }
 
 // ── Auth APIs ──
@@ -235,12 +295,15 @@ export async function deleteMaklumat(id: number | string) {
 
 // ── Artikel APIs ──
 
-export async function fetchArtikel(params?: { kategori?: string; limit?: number; page?: number; published?: string | boolean; admin?: boolean }): Promise<{ data: ArtikelItem[]; meta?: any }> {
+export async function fetchArtikel(params?: {
+  kategori?: string;
+  limit?: number;
+  page?: number;
+  published?: string | boolean;
+  admin?: boolean;
+}): Promise<{ data: ArtikelItem[]; meta?: PaginationMeta }> {
   const res = await api.get('/artikel', { params });
-  if (Array.isArray(res.data?.data)) {
-    return { data: res.data.data, meta: res.data.meta };
-  }
-  return { data: res.data || [] };
+  return { data: res.data?.data ?? [], meta: res.data?.meta };
 }
 
 export async function fetchArtikelBySlug(slug: string): Promise<ArtikelItem> {
@@ -285,10 +348,21 @@ export async function deleteGaleri(id: number | string) {
   return res.data;
 }
 
-// ── Forum QA & Bahtsu APIs ──
+// ── Forum QA ──
 
-export async function fetchForumQA(params?: { status?: string; limit?: number; page?: number }): Promise<ForumQAItem[]> {
+/** Publik: hanya pertanyaan yang sudah dijawab, tanpa email. */
+export async function fetchForumQA(params?: { limit?: number; page?: number }): Promise<ForumQAPublicItem[]> {
   const res = await api.get('/forum/qa', { params });
+  return res.data?.data || [];
+}
+
+/** Admin: semua pertanyaan, termasuk email. */
+export async function fetchForumQAAdmin(params?: {
+  status?: ForumQAStatus;
+  limit?: number;
+  page?: number;
+}): Promise<ForumQAItem[]> {
+  const res = await api.get('/forum/qa/admin', { params });
   return res.data?.data || [];
 }
 
@@ -297,7 +371,10 @@ export async function submitQA(data: { penanya: string; email?: string; pertanya
   return res.data;
 }
 
-export async function answerQA(id: number | string, data: { jawaban: string; dijawab_oleh?: string; status?: string; verified?: boolean }) {
+export async function answerQA(
+  id: number | string,
+  data: { jawaban: string; dijawab_oleh?: string; status?: 'answered' | 'closed'; verified?: boolean },
+) {
   const res = await api.put(`/forum/qa/${id}`, data);
   return res.data;
 }
@@ -307,17 +384,24 @@ export async function deleteQA(id: number | string) {
   return res.data;
 }
 
-export async function fetchBahtsu(params?: { kategori?: string; tahun?: number | string; search?: string; limit?: number }): Promise<BahtsuItem[]> {
+// ── Bahtsu Masail ──
+
+export async function fetchBahtsu(params?: {
+  kategori?: string;
+  tahun?: number | string;
+  search?: string;
+  limit?: number;
+}): Promise<BahtsuItem[]> {
   const res = await api.get('/forum/bahtsu', { params });
   return res.data?.data || [];
 }
 
-export async function createBahtsu(data: Partial<BahtsuItem>) {
+export async function createBahtsu(data: BahtsuInput) {
   const res = await api.post('/forum/bahtsu', data);
   return res.data;
 }
 
-export async function updateBahtsu(id: number | string, data: Partial<BahtsuItem>) {
+export async function updateBahtsu(id: number | string, data: BahtsuInput) {
   const res = await api.put(`/forum/bahtsu/${id}`, data);
   return res.data;
 }
@@ -334,7 +418,7 @@ export async function downloadBahtsu(id: number | string) {
 
 // ── PSMB APIs ──
 
-export async function submitPSMB(data: Record<string, any>) {
+export async function submitPSMB(data: PSMBInput) {
   const res = await api.post('/psmb', data);
   return res.data;
 }
@@ -344,7 +428,7 @@ export async function fetchPSMBList(): Promise<PSMBItem[]> {
   return res.data?.data || [];
 }
 
-export async function updatePSMBStatus(id: number | string, status: 'pending' | 'diterima' | 'ditolak') {
+export async function updatePSMBStatus(id: number | string, status: PSMBItem['status']) {
   const res = await api.put(`/psmb/${id}/status`, { status });
   return res.data;
 }
@@ -355,33 +439,35 @@ export async function deletePSMB(id: number | string) {
 }
 
 // ── Profil & Stats APIs ──
+// Struktur data profil/sejarah/filosofi/stats belum dipetakan, jadi memakai DynamicRecord.
+// Ganti dengan interface spesifik begitu field-nya dipastikan.
 
-export async function fetchProfil(): Promise<Record<string, any>> {
+export async function fetchProfil(): Promise<DynamicRecord> {
   const res = await api.get('/profil');
   return res.data?.data || {};
 }
 
-export async function updateProfil(data: Record<string, any>) {
+export async function updateProfil(data: DynamicRecord) {
   const res = await api.put('/profil', data);
   return res.data;
 }
 
-export async function fetchSejarah(): Promise<any[]> {
+export async function fetchSejarah(): Promise<DynamicRecord[]> {
   const res = await api.get('/profil/sejarah');
   return res.data?.data || [];
 }
 
-export async function fetchFilosofi(): Promise<any[]> {
+export async function fetchFilosofi(): Promise<DynamicRecord[]> {
   const res = await api.get('/profil/filosofi');
   return res.data?.data || [];
 }
 
-export async function fetchStats(): Promise<any[]> {
+export async function fetchStats(): Promise<DynamicRecord[]> {
   const res = await api.get('/stats');
   return res.data?.data || [];
 }
 
-export async function updateStats(data: any) {
+export async function updateStats(data: StatInput[] | Record<string, number | string>) {
   const res = await api.put('/stats', data);
   return res.data;
 }
@@ -405,17 +491,17 @@ export async function fetchLembagaById(id: number | string): Promise<LembagaItem
 
 // ── Users Management APIs ──
 
-export async function fetchUsers(): Promise<any[]> {
+export async function fetchUsers(): Promise<UserItem[]> {
   const res = await api.get('/users');
   return res.data?.data || [];
 }
 
-export async function createUser(data: any) {
+export async function createUser(data: UserInput) {
   const res = await api.post('/users', data);
   return res.data;
 }
 
-export async function updateUser(id: number | string, data: any) {
+export async function updateUser(id: number | string, data: UserInput) {
   const res = await api.put(`/users/${id}`, data);
   return res.data;
 }

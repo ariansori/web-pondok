@@ -1,5 +1,15 @@
-export const PSMB_DEADLINE = '31 Agustus 2026';
-export const WHATSAPP_ADMIN = process.env.NEXT_PUBLIC_WHATSAPP_ADMIN || '6281234567890';
+export const PSMB_PERIOD = process.env.NEXT_PUBLIC_PSMB_PERIOD ?? '2026/2027';
+
+// Tenggat dalam WIB. Ubah lewat env tiap periode, tanpa edit kode.
+export const PSMB_DEADLINE = new Date(
+  process.env.NEXT_PUBLIC_PSMB_DEADLINE ?? '2026-08-31T23:59:59+07:00',
+);
+export const PSMB_DEADLINE_LABEL = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'long',
+  timeZone: 'Asia/Jakarta',
+}).format(PSMB_DEADLINE); // "31 Agustus 2026"
+
+export const WHATSAPP_ADMIN = process.env.NEXT_PUBLIC_WHATSAPP_ADMIN ?? '';
 export const SITE_NAME = 'Pondok Pesantren Salafi Al-Fatich Surabaya';
 export const SITE_TAGLINE = 'Mencetak Generasi Qur\'ani, Berakhlaqul Karimah, dan Berwawasan Luas';
 
@@ -9,7 +19,7 @@ export const NAV_LINKS = [
     label: 'Profil',
     href: '/profil',
     children: [
-      { label: 'Hub Profil', href: '/profil' },
+      { label: 'Profil', href: '/profil' },
       { label: 'Sejarah Singkat', href: '/profil/sejarah' },
       { label: 'Biografi Pendiri', href: '/profil/pendiri' },
       { label: 'Filosofi Lambang', href: '/profil/filosofi' },
@@ -23,8 +33,8 @@ export const NAV_LINKS = [
     href: '/lembaga',
     children: [
       { label: 'Semua Lembaga', href: '/lembaga' },
-      { label: 'Madrasah Al-Qur\'an (MAQ)', href: '/lembaga' },
-      { label: 'Madrasah Diniyah (MD)', href: '/lembaga' },
+      { label: 'Madrasah Al-Qur\'an (MQ)', href: '/lembaga' },
+      { label: 'Madrasah Diniyah (MADIN)', href: '/lembaga' },
       { label: 'Raudhatul Athfal (RA)', href: '/lembaga' },
       { label: 'Madrasah Ibtidaiyah (MI)', href: '/lembaga' },
       { label: 'Madrasah Tsanawiyah (MTs)', href: '/lembaga' },
@@ -42,15 +52,17 @@ export const NAV_LINKS = [
     ],
   },
   {
-    label: 'Khazanah',
+    label: 'Artikel',
     href: '/artikel',
+  },
+  {
+    label: 'Forum',
+    href: '/forum',
     children: [
-      { label: 'Artikel & Opini', href: '/artikel' },
       { label: 'Bahtsu Masail', href: '/forum/bahtsu-masail' },
-      { label: 'Tanya Jawab Syariah', href: '/forum/tanya-jawab' },
+      { label: 'Tanya Jawab', href: '/forum/tanya-jawab' },
     ],
   },
-  { label: 'PSMB', href: '/psmb' },
 ];
 
 export const CAMPUS_HOTSPOTS = [

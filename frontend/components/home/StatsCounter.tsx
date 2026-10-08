@@ -7,10 +7,10 @@ import { Users, GraduationCap, Building2, Calendar } from 'lucide-react';
 import { fetchStats } from '@/lib/api';
 
 const ICONS_MAP: Record<string, any> = {
-  'Users': Users,
-  'GraduationCap': GraduationCap,
-  'Building2': Building2,
-  'Calendar': Calendar,
+  Users: Users,
+  GraduationCap: GraduationCap,
+  Building2: Building2,
+  Calendar: Calendar,
   '0': Users,
   '1': GraduationCap,
   '2': Building2,
@@ -38,25 +38,38 @@ export function StatsCounter() {
             label: item.label,
             value: Number(item.value) || DEFAULT_STATS[i % DEFAULT_STATS.length].value,
             icon: item.icon || DEFAULT_STATS[i % DEFAULT_STATS.length].icon,
-            suffix: item.label.toLowerCase().includes('tahun') ? '' : (item.label.toLowerCase().includes('unit') ? '' : '+'),
+            suffix: item.label.toLowerCase().includes('tahun')
+              ? ''
+              : item.label.toLowerCase().includes('unit')
+                ? ''
+                : '+',
           }));
           setStatsData(formatted);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   return (
-    <section ref={ref} className="py-16 bg-white relative z-10">
+    <section
+      ref={ref}
+      // -mt-16 : section naik 64px menimpa hero
+      // gradient: 4rem pertama transparan (area di atas hero), sisanya off-white = sama dengan profile
+      className="relative z-20 -mt-16 pb-0"
+      style={{
+        background:
+          'linear-gradient(to bottom, transparent 0, transparent 4rem, var(--color-off-white) 4rem)',
+      }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {statsData.map((stat, i) => {
             const Icon = ICONS_MAP[stat.icon] || Users;
             const color = COLORS[i % COLORS.length];
             return (
               <div
                 key={stat.label + i}
-                className="group relative bg-white rounded-2xl p-6 text-center shadow-lg border border-gray-100 card-hover overflow-hidden transition-all duration-300"
+                className="group relative bg-white rounded-2xl p-6 text-center shadow-xl border border-gray-100 card-hover overflow-hidden transition-all duration-300"
               >
                 {/* Background blob */}
                 <div
@@ -73,7 +86,7 @@ export function StatsCounter() {
                 </div>
 
                 {/* Number */}
-                <div className="text-4xl font-extrabold mb-1 font-mono" style={{ color }}>
+                <div className="text-3xl sm:text-4xl font-extrabold mb-1 font-mono" style={{ color }}>
                   {inView ? (
                     <CountUp
                       start={0}

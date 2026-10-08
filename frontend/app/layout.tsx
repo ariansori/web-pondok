@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     description: "Mencetak Generasi Qur'ani, Berakhlaqul Karimah, dan Berwawasan Luas",
   },
   robots: { index: true, follow: true },
-  icons: { icon: "/Lambang-Alfatich.png" },
+  icons: { icon: "/lambang-alfatich.png" },
 };
 
 export default function RootLayout({
@@ -62,12 +62,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${plusJakartaSans.variable} ${playfairDisplay.variable} ${amiri.variable}`}>
       <body className={plusJakartaSans.className}>
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            style: { background: "#1A1A1A", color: "#fff", borderRadius: "12px", fontSize: "14px" },
-          }}
-        />
+        <Toaster position="top-right" toastOptions={{ style: { background: "#1A1A1A", color: "#fff", borderRadius: "12px", fontSize: "14px" } }} />
         {children}
       </body>
     </html>

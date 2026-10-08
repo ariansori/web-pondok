@@ -1,33 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import {
-  CalendarDays,
-  Search,
-  ChevronRight,
-  Calendar,
-  MapPin,
-  Clock,
-  Sparkles,
-  Tag,
-  CheckCircle2,
-  X,
-  Info
-} from 'lucide-react';
-import { fetchAgenda, AgendaItem } from '@/lib/api';
+import { CalendarDays, Search, ChevronRight, Calendar, MapPin, X } from 'lucide-react';
+import { fetchAgenda, getErrorMessage, AgendaItem } from '@/lib/api';
 import { formatDateShort, formatDateLong } from '@/lib/utils';
 
-const STATUS_FILTERS = [
+type AgendaStatus = AgendaItem['status'];
+
+const ALL_CATEGORIES = 'Semua Kategori';
+
+const STATUS_FILTERS: { label: string; value: 'all' | AgendaStatus }[] = [
   { label: 'Semua Status', value: 'all' },
   { label: 'Akan Datang', value: 'upcoming' },
   { label: 'Sedang Berlangsung', value: 'ongoing' },
   { label: 'Selesai', value: 'done' },
 ];
 
-const CATEGORIES = ['Semua Kategori', 'Keagamaan', 'Akademik', 'PSMB', 'Wisuda', 'Sosial', 'Umum'];
-
-const STATUS_STYLES = {
+const STATUS_STYLES: Record<AgendaStatus, { bg: string; color: string; label: string }> = {
   upcoming: { bg: '#EBF5EB', color: '#169645', label: 'Akan Datang' },
   ongoing: { bg: '#FFF8E1', color: '#D4970E', label: 'Sedang Berlangsung' },
   done: { bg: '#F5F5F5', color: '#777777', label: 'Selesai' },
@@ -36,30 +26,68 @@ const STATUS_STYLES = {
 export default function PublicAgendaPage() {
   const [agendas, setAgendas] = useState<AgendaItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedCategory, setSelectedCategory] = useState('Semua Kategori');
+  const [error, setError] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | AgendaStatus>('all');
+  const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<AgendaItem | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    fetchAgenda({ limit: 50 })
-      .then((data) => {
-        if (Array.isArray(data)) setAgendas(data);
-      })
-      .catch((err) => console.error('Failed to load agendas:', err))
-      .finally(() => setLoading(false));
-  }, []);
+  // Fetch di dalam effect lewat .then(): setState hanya dipanggil di callback, bukan sinkron.
+  // `reloadKey` dinaikkan untuk memuat ulang (tombol "Coba Lagi").
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const filtered = agendas.filter((item) => {
-    const matchStatus = statusFilter === 'all' || item.status === statusFilter;
-    const matchCategory = selectedCategory === 'Semua Kategori' || item.kategori === selectedCategory;
-    const matchSearch =
-      item.judul.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.deskripsi && item.deskripsi.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (item.lokasi && item.lokasi.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchStatus && matchCategory && matchSearch;
-  });
+  useEffect(() => {
+    let cancelled = false;
+    fetchAgenda({ limit: 100 })
+      .then((data) => {
+        if (cancelled) return;
+        setAgendas(data);
+        setError('');
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, 'Gagal memuat agenda. Silakan coba lagi.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const retry = () => {
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
+  // Daftar kategori mengikuti data yang ada, sehingga selalu sama dengan yang diisi admin
+  const categories = useMemo(() => {
+    const unique = new Set(agendas.map((a) => a.kategori).filter((k): k is string => Boolean(k)));
+    return [ALL_CATEGORIES, ...unique];
+  }, [agendas]);
+
+  const filtered = useMemo(() => {
+    const keyword = searchQuery.toLowerCase();
+    return agendas.filter((item) => {
+      const matchStatus = statusFilter === 'all' || item.status === statusFilter;
+      const matchCategory = selectedCategory === ALL_CATEGORIES || item.kategori === selectedCategory;
+      const matchSearch =
+        item.judul.toLowerCase().includes(keyword) ||
+        (item.deskripsi?.toLowerCase().includes(keyword) ?? false) ||
+        (item.lokasi?.toLowerCase().includes(keyword) ?? false);
+      return matchStatus && matchCategory && matchSearch;
+    });
+  }, [agendas, statusFilter, selectedCategory, searchQuery]);
+
+  // Tutup modal dengan tombol Escape
+  useEffect(() => {
+    if (!selectedItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedItem]);
 
   return (
     <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
@@ -123,22 +151,23 @@ export default function PublicAgendaPage() {
           </div>
 
           {/* Category Filter Pills */}
-          <div className="pt-3 border-t border-gray-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <span className="text-xs font-semibold text-gray-500 whitespace-nowrap mr-1">Kategori:</span>
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  selectedCategory === cat
-                    ? 'bg-yellow-400 text-gray-950 font-bold'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          {categories.length > 2 && (
+            <div className="pt-3 border-t border-gray-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <span className="text-xs font-semibold text-gray-500 whitespace-nowrap mr-1">Kategori:</span>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === cat
+                      ? 'bg-yellow-400 text-gray-950 font-bold'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* ── Agendas List ── */}
@@ -155,23 +184,45 @@ export default function PublicAgendaPage() {
               </div>
             ))}
           </div>
+        ) : error ? (
+          <div className="text-center py-20 bg-white rounded-3xl border border-red-100 text-gray-600">
+            <p className="font-semibold text-base text-red-700">{error}</p>
+            <button
+              onClick={retry}
+              className="mt-4 px-5 py-2.5 bg-green-700 hover:bg-green-800 text-white rounded-xl font-bold text-sm transition-colors"
+            >
+              Coba Lagi
+            </button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-3xl border border-gray-100 text-gray-500">
             <CalendarDays size={48} className="mx-auto text-gray-300 mb-3" />
-            <p className="font-semibold text-base">Tidak ada agenda yang sesuai dengan filter.</p>
-            <p className="text-sm text-gray-400 mt-1">Coba gunakan kata kunci lain atau ubah pilihan filter Anda.</p>
+            <p className="font-semibold text-base">
+              {agendas.length === 0 ? 'Belum ada agenda.' : 'Tidak ada agenda yang sesuai dengan filter.'}
+            </p>
+            {agendas.length > 0 && (
+              <p className="text-sm text-gray-400 mt-1">Coba gunakan kata kunci lain atau ubah pilihan filter Anda.</p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {filtered.map((item) => {
               const dateInfo = formatDateShort(item.tanggal_mulai);
-              const statusStyle = STATUS_STYLES[item.status] || STATUS_STYLES.upcoming;
+              const statusStyle = STATUS_STYLES[item.status] ?? STATUS_STYLES.upcoming;
 
               return (
                 <div
                   key={item.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedItem(item)}
-                  className="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedItem(item);
+                    }
+                  }}
+                  className="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
                 >
                   {/* Date Badge Banner */}
                   <div
@@ -182,9 +233,7 @@ export default function PublicAgendaPage() {
                     <span className="text-xs sm:text-sm font-bold text-green-200 uppercase mt-1 tracking-wider">
                       {dateInfo.month}
                     </span>
-                    <span className="text-[10px] text-white/60 mt-1">
-                      {item.tanggal_mulai ? new Date(item.tanggal_mulai).getFullYear() : ''}
-                    </span>
+                    <span className="text-[10px] text-white/60 mt-1">{item.tanggal_mulai.slice(0, 4)}</span>
                   </div>
 
                   {/* Body Content */}
@@ -221,7 +270,9 @@ export default function PublicAgendaPage() {
                           <MapPin size={14} className="text-green-600 flex-shrink-0" />
                           <span className="truncate">{item.lokasi}</span>
                         </span>
-                      ) : <span />}
+                      ) : (
+                        <span />
+                      )}
 
                       <span className="text-green-700 font-bold group-hover:translate-x-1 transition-transform flex items-center gap-1">
                         Detail <ChevronRight size={14} />
@@ -237,10 +288,20 @@ export default function PublicAgendaPage() {
 
       {/* ── Detail Modal ── */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedItem(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="agenda-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative animate-fade-in"
+          >
             <button
               onClick={() => setSelectedItem(null)}
+              aria-label="Tutup"
               className="absolute top-5 right-5 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition-colors"
             >
               <X size={18} />
@@ -250,18 +311,24 @@ export default function PublicAgendaPage() {
               <span
                 className="text-xs font-bold px-3 py-1 rounded-full"
                 style={{
-                  background: STATUS_STYLES[selectedItem.status]?.bg || '#EBF5EB',
-                  color: STATUS_STYLES[selectedItem.status]?.color || '#169645',
+                  background: (STATUS_STYLES[selectedItem.status] ?? STATUS_STYLES.upcoming).bg,
+                  color: (STATUS_STYLES[selectedItem.status] ?? STATUS_STYLES.upcoming).color,
                 }}
               >
-                {STATUS_STYLES[selectedItem.status]?.label || selectedItem.status}
+                {(STATUS_STYLES[selectedItem.status] ?? STATUS_STYLES.upcoming).label}
               </span>
-              <span className="text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
-                {selectedItem.kategori}
-              </span>
+              {selectedItem.kategori && (
+                <span className="text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
+                  {selectedItem.kategori}
+                </span>
+              )}
             </div>
 
-            <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h3
+              id="agenda-modal-title"
+              className="text-xl sm:text-2xl font-bold text-gray-900 mb-4"
+              style={{ fontFamily: 'var(--font-playfair)' }}
+            >
               {selectedItem.judul}
             </h3>
 
@@ -291,9 +358,7 @@ export default function PublicAgendaPage() {
             {selectedItem.deskripsi && (
               <div className="mb-6">
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Keterangan Kegiatan</p>
-                <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
-                  {selectedItem.deskripsi}
-                </p>
+                <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{selectedItem.deskripsi}</p>
               </div>
             )}
 

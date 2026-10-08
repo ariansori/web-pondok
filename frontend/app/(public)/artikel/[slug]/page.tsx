@@ -18,7 +18,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { fetchArtikelBySlug } from '@/lib/api';
-import { FALLBACK_ARTIKEL, ArtikelItem } from '../page';
+import { FALLBACK_ARTIKEL, ArtikelItem } from '@/app/(public)/artikel/page';
 
 export default function ArtikelDetailPage() {
   const params = useParams();

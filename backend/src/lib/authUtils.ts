@@ -1,52 +1,111 @@
 import crypto from 'crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'alfatich_super_secure_jwt_secret_key_2026';
+// ── Konfigurasi ──
 
-// ── PBKDF2 Password Hashing ──
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return `${salt}:${hash}`;
-}
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.length >= 32) return secret;
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  if (!storedHash || !storedHash.includes(':')) {
-    // Fallback direct check if plain text in dev
-    return password === storedHash;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET wajib diset (minimal 32 karakter) di production');
   }
-  const [salt, originalHash] = storedHash.split(':');
-  const hashToTest = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return hashToTest === originalHash;
+  // Development: secret acak per proses. Token lama tidak berlaku setelah restart.
+  console.warn('JWT_SECRET belum diset, memakai secret acak sementara (hanya untuk development).');
+  return crypto.randomBytes(48).toString('hex');
 }
 
-// ── 6-Digit OTP Generator ──
-export function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
+const JWT_SECRET = resolveJwtSecret();
+const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 hari
 
-// ── Lightweight HMAC-SHA256 Token (No external dependency required) ──
+const LEGACY_ITERATIONS = 10_000; // format lama "salt:hash"
+const PBKDF2_ITERATIONS = 210_000; // format baru "pbkdf2$iter$salt$hash"
+const KEY_LENGTH = 64;
+const DIGEST = 'sha512';
+
+// ── Tipe ──
+
+export type UserRole = 'superadmin' | 'admin';
+
 export interface TokenPayload {
   id: number;
   email: string;
   nama: string;
-  role: 'superadmin' | 'admin';
+  role: UserRole;
   exp: number;
 }
 
-export function createToken(user: { id: number; email: string; nama: string; role: 'superadmin' | 'admin' }): string {
+// ── Util ──
+
+function safeEqualHex(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  return bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+function safeEqualText(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+// ── Password hashing (PBKDF2) ──
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH, DIGEST).toString('hex');
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  if (!storedHash) return false;
+
+  // Format baru: pbkdf2$iterasi$salt$hash
+  if (storedHash.startsWith('pbkdf2$')) {
+    const [, iterations, salt, originalHash] = storedHash.split('$');
+    const iter = Number(iterations);
+    if (!iter || !salt || !originalHash) return false;
+    const hashToTest = crypto.pbkdf2Sync(password, salt, iter, KEY_LENGTH, DIGEST).toString('hex');
+    return safeEqualHex(hashToTest, originalHash);
+  }
+
+  // Format lama: salt:hash (tetap diterima agar akun yang sudah ada bisa login)
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false; // teks biasa TIDAK diterima lagi
+  const [salt, originalHash] = parts;
+  const hashToTest = crypto.pbkdf2Sync(password, salt, LEGACY_ITERATIONS, KEY_LENGTH, DIGEST).toString('hex');
+  return safeEqualHex(hashToTest, originalHash);
+}
+
+/** True jika hash masih format lama dan sebaiknya di-hash ulang setelah login berhasil. */
+export function needsRehash(storedHash: string): boolean {
+  return !storedHash.startsWith('pbkdf2$');
+}
+
+// ── OTP 6 digit ──
+
+export function generateOtp(): string {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+// ── Token HMAC-SHA256 (format JWT HS256) ──
+
+const HEADER = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+
+function sign(data: string): string {
+  return crypto.createHmac('sha256', JWT_SECRET).update(data).digest('base64url');
+}
+
+export function createToken(user: { id: number; email: string; nama: string; role: UserRole }): string {
   const payload: TokenPayload = {
     id: user.id,
     email: user.email,
     nama: user.nama,
     role: user.role,
-    exp: Math.floor(Date.now() / 1000) + (24 * 60 * 60 * 7), // 7 days
+    exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
   };
 
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
-
-  return `${header}.${body}.${signature}`;
+  return `${HEADER}.${body}.${sign(`${HEADER}.${body}`)}`;
 }
 
 export function verifyToken(token: string): TokenPayload | null {
@@ -55,14 +114,17 @@ export function verifyToken(token: string): TokenPayload | null {
     if (parts.length !== 3) return null;
 
     const [header, body, signature] = parts;
-    const expectedSig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
 
-    if (signature !== expectedSig) return null;
+    // Hanya terima header yang kita buat sendiri
+    if (header !== HEADER) return null;
+    if (!safeEqualText(signature, sign(`${header}.${body}`))) return null;
 
-    const payload: TokenPayload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
-      return null; // expired
-    }
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as TokenPayload;
+
+    // exp wajib ada dan belum lewat
+    if (typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (payload.role !== 'superadmin' && payload.role !== 'admin') return null;
+
     return payload;
   } catch {
     return null;

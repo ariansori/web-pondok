@@ -13,8 +13,7 @@ export function HeroSection() {
       {/* ── Background Video ── */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Poster: fallback saat video belum load & untuk prefers-reduced-motion */}
-        <div
-        />
+        <div className="absolute inset-0" style={{ backgroundColor: '#111111' }} />
 
         {/* Video YouTube di-scale supaya selalu penuh (cover), disembunyikan untuk reduced motion */}
         <iframe
@@ -30,7 +29,8 @@ export function HeroSection() {
       </div>
 
       {/* ── Konten Tengah ── */}
-      <div className="relative z-10 max-w-4xl mx-auto px-6 text-center pt-24 pb-16">
+      {/* pb besar: ruang untuk card stats yang menimpa bagian bawah hero */}
+      <div className="relative z-10 max-w-4xl mx-auto px-6 text-center pt-24 pb-32 sm:pb-40">
         {/* Kaligrafi Arab */}
         <img
           src="/kaligrafi-alfatich.png"
@@ -42,7 +42,11 @@ export function HeroSection() {
         {/* Judul */}
         <h1
           className="text-white font-bold uppercase tracking-wide mb-6"
-          style={{ fontFamily: 'var(--font-playfair)', fontSize: 'clamp(1.5rem, 4vw, 3rem)', lineHeight: 1.2 }}
+          style={{
+            fontFamily: 'var(--font-playfair)',
+            fontSize: 'clamp(1.5rem, 4vw, 3rem)',
+            lineHeight: 1.2,
+          }}
         >
           Pondok Pesantren Al-Fatich
         </h1>

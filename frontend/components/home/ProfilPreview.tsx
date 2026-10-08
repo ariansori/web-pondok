@@ -5,7 +5,11 @@ import { ChevronRight } from 'lucide-react';
 
 export function ProfilPreview() {
   return (
-    <section id="sejarah" className="py-20" style={{ background: 'var(--color-off-white)' }}>
+    <section
+      id="sejarah"
+      className="pt-16 pb-20 lg:pt-20"
+      style={{ background: 'var(--color-off-white)' }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-16 items-center">
 
@@ -14,7 +18,10 @@ export function ProfilPreview() {
             <span className="badge-green mb-4 inline-block">Profil Pesantren</span>
             <h2 className="section-title mb-4">
               Sejarah Singkat<br />
-              <span className="text-gradient-green" style={{ WebkitTextFillColor: 'var(--color-green-primary)' }}>
+              <span
+                className="text-gradient-green"
+                style={{ WebkitTextFillColor: 'var(--color-green-primary)' }}
+              >
                 PP. Al-Fatich Surabaya
               </span>
             </h2>
