@@ -9,7 +9,7 @@ import { NAV_LINKS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 type NavChild = { label: string; href?: string; children?: NavChild[] };
-type NavItem = { label: string; href: string; children?: NavChild[] };
+type NavItem = { label: string; href?: string; children?: NavChild[] };
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -41,9 +41,20 @@ export function Navbar() {
     setPrevPathname(pathname);
     setMobileOpen(false);
     setActiveDropdown(null);
+    setActiveMobile(null);
   }
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const isActive = (href?: string) => {
+    if (!href) return false;
+    return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
+  };
+
+  // Induk dianggap aktif kalau salah satu anaknya (sampai 2 level) aktif
+  const isItemActive = (item: NavItem) =>
+    isActive(item.href) ||
+    !!item.children?.some(
+      (c) => isActive(c.href) || c.children?.some((s) => isActive(s.href))
+    );
 
   return (
     <header
@@ -70,70 +81,84 @@ export function Navbar() {
         </Link>
 
         {/* ── Desktop Nav ── */}
-        <nav className="hidden lg:flex items-center gap-1">
-          {(NAV_LINKS as NavItem[]).map((item) => (
-            <div
-              key={item.label}
-              className="relative"
-              onMouseEnter={() => item.children && setActiveDropdown(item.label)}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <Link
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-1 px-3 py-2 rounded-lg text-base font-semibold transition-colors duration-200',
-                  isActive(item.href) && item.href !== '/'
-                    ? 'text-yellow-300 bg-white/10'
-                    : 'text-white/90 hover:text-white hover:bg-white/10'
-                )}
-              >
-                {item.label}
-                {item.children && (
-                  <ChevronDown
-                    size={16}
-                    className={cn('transition-transform duration-200', activeDropdown === item.label && 'rotate-180')}
-                  />
-                )}
-              </Link>
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Navigasi utama">
+          {(NAV_LINKS as NavItem[]).map((item) => {
+            const active = isItemActive(item);
+            const open = activeDropdown === item.label;
+            const itemClass = cn(
+              'flex items-center gap-1 px-3 py-2 rounded-lg text-base font-semibold transition-colors duration-200',
+              active ? 'text-yellow-300 bg-white/10' : 'text-white/90 hover:text-white hover:bg-white/10'
+            );
 
-              {/* Dropdown */}
-              {item.children && activeDropdown === item.label && (
-                <div className="absolute top-full left-0 pt-2 min-w-[220px] z-50">
-                  <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden py-2">
-                    {item.children.map((child) => (
-                      child.href ? (
-                        <Link
-                          key={child.label}
-                          href={child.href}
-                          className="flex items-center gap-2 px-4 py-2.5 text-base text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
-                          {child.label}
-                        </Link>
-                      ) : (
-                        /* Multi-level group */
-                        <div key={child.label}>
-                          <p className="px-4 pt-3 pb-1 text-xs font-bold text-green-600 uppercase tracking-wider">
+            return (
+              <div
+                key={item.label}
+                className="relative"
+                onMouseEnter={() => item.children && setActiveDropdown(item.label)}
+                onMouseLeave={() => setActiveDropdown(null)}
+                onKeyDown={(e) => e.key === 'Escape' && setActiveDropdown(null)}
+              >
+                {item.children ? (
+                  // Punya anak → hanya dropdown, bukan link
+                  <button
+                    type="button"
+                    className={itemClass}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    onClick={() => setActiveDropdown(open ? null : item.label)}
+                  >
+                    {item.label}
+                    <ChevronDown
+                      size={16}
+                      className={cn('transition-transform duration-200', open && 'rotate-180')}
+                    />
+                  </button>
+                ) : (
+                  <Link href={item.href ?? '/'} className={itemClass}>
+                    {item.label}
+                  </Link>
+                )}
+
+                {/* Dropdown */}
+                {item.children && open && (
+                  <div className="absolute top-full left-0 pt-2 min-w-[220px] z-50">
+                    <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden py-2">
+                      {item.children.map((child) =>
+                        child.href ? (
+                          <Link
+                            key={child.label}
+                            href={child.href}
+                            className={cn(
+                              'block px-4 py-2.5 text-base transition-colors hover:bg-green-50 hover:text-green-700',
+                              isActive(child.href) ? 'text-green-700 font-semibold bg-green-50' : 'text-gray-700'
+                            )}
+                          >
                             {child.label}
-                          </p>
-                          {child.children?.map((sub) => (
-                            <Link
-                              key={sub.label}
-                              href={sub.href || '#'}
-                              className="flex items-center gap-2 px-4 py-2 text-base text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors ml-2"
-                            >
-                              <span className="w-1 h-1 rounded-full bg-yellow-400 flex-shrink-0" />
-                              {sub.label}
-                            </Link>
-                          ))}
-                        </div>
-                      )
-                    ))}
+                          </Link>
+                        ) : (
+                          /* Multi-level group */
+                          <div key={child.label}>
+                            <p className="px-4 pt-3 pb-1 text-xs font-bold text-green-600 uppercase tracking-wider">
+                              {child.label}
+                            </p>
+                            {child.children?.map((sub) => (
+                              <Link
+                                key={sub.label}
+                                href={sub.href ?? '#'}
+                                className="block px-4 py-2 ml-2 text-base text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors"
+                              >
+                                {sub.label}
+                              </Link>
+                            ))}
+                          </div>
+                        )
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         {/* ── PSMB CTA + Burger ── */}
@@ -162,11 +187,10 @@ export function Navbar() {
       <div
         className={cn(
           'lg:hidden absolute top-full left-0 right-0 bg-white shadow-2xl border-t border-gray-100 overflow-hidden transition-all duration-300',
-          mobileOpen ? 'max-h-screen opacity-100' : 'max-h-0 opacity-0'
+          mobileOpen ? 'max-h-screen opacity-100 visible' : 'max-h-0 opacity-0 invisible'
         )}
       >
         <div className="px-4 py-4 space-y-1 max-h-[80vh] overflow-y-auto">
-          {/* PSMB Mobile */}
           <Link
             href="/psmb"
             className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-sm text-gray-900 mb-3"
@@ -176,64 +200,77 @@ export function Navbar() {
             Daftar PSMB Sekarang
           </Link>
 
-          {(NAV_LINKS as NavItem[]).map((item) => (
-            <div key={item.label}>
-              {item.children ? (
-                <>
-                  <button
-                    onClick={() => setActiveMobile(activeMobile === item.label ? null : item.label)}
-                    className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-gray-800 text-sm font-semibold hover:bg-green-50 transition-colors"
+          {(NAV_LINKS as NavItem[]).map((item) => {
+            const active = isItemActive(item);
+            return (
+              <div key={item.label}>
+                {item.children ? (
+                  <>
+                    <button
+                      onClick={() => setActiveMobile(activeMobile === item.label ? null : item.label)}
+                      aria-expanded={activeMobile === item.label}
+                      className={cn(
+                        'flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-50 transition-colors',
+                        active ? 'text-green-700' : 'text-gray-800'
+                      )}
+                    >
+                      {item.label}
+                      <ChevronDown
+                        size={16}
+                        className={cn('transition-transform', activeMobile === item.label && 'rotate-180')}
+                      />
+                    </button>
+                    {activeMobile === item.label && (
+                      <div className="ml-4 mt-1 space-y-1 border-l-2 border-green-100 pl-3">
+                        {item.children.map((child) =>
+                          child.href ? (
+                            <Link
+                              key={child.label}
+                              href={child.href}
+                              className={cn(
+                                'block px-3 py-2 text-sm rounded-lg transition-colors hover:text-green-700 hover:bg-green-50',
+                                isActive(child.href) ? 'text-green-700 font-semibold' : 'text-gray-600'
+                              )}
+                            >
+                              {child.label}
+                            </Link>
+                          ) : (
+                            <div key={child.label}>
+                              <p className="px-3 pt-2 pb-1 text-xs font-bold text-green-600 uppercase">
+                                {child.label}
+                              </p>
+                              {child.children?.map((sub) => (
+                                <Link
+                                  key={sub.label}
+                                  href={sub.href ?? '#'}
+                                  className="block px-3 py-2 ml-2 text-sm text-gray-500 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
+                                >
+                                  {sub.label}
+                                </Link>
+                              ))}
+                            </div>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <Link
+                    href={item.href ?? '/'}
+                    className={cn(
+                      'block px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors',
+                      active ? 'text-green-700 bg-green-50' : 'text-gray-800 hover:bg-green-50 hover:text-green-700'
+                    )}
                   >
                     {item.label}
-                    <ChevronDown
-                      size={16}
-                      className={cn('transition-transform', activeMobile === item.label && 'rotate-180')}
-                    />
-                  </button>
-                  {activeMobile === item.label && (
-                    <div className="ml-4 mt-1 space-y-1 border-l-2 border-green-100 pl-3">
-                      {item.children.map((child) =>
-                        child.href ? (
-                          <Link
-                            key={child.label}
-                            href={child.href}
-                            className="block px-3 py-2 text-sm text-gray-600 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
-                          >
-                            {child.label}
-                          </Link>
-                        ) : (
-                          <div key={child.label}>
-                            <p className="px-3 pt-2 pb-1 text-xs font-bold text-green-600 uppercase">{child.label}</p>
-                            {child.children?.map((sub) => (
-                              <Link
-                                key={sub.label}
-                                href={sub.href || '#'}
-                                className="block px-3 py-2 text-sm text-gray-500 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors ml-2"
-                              >
-                                {sub.label}
-                              </Link>
-                            ))}
-                          </div>
-                        )
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <Link
-                  href={item.href}
-                  className={cn(
-                    'block px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors',
-                    isActive(item.href) ? 'text-green-700 bg-green-50' : 'text-gray-800 hover:bg-green-50 hover:text-green-700'
-                  )}
-                >
-                  {item.label}
-                </Link>
-              )}
-            </div>
-          ))}
+                  </Link>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </header>
   );
 }
+

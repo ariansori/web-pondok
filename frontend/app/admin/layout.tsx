@@ -20,21 +20,41 @@ import {
   Menu,
   X,
   ShieldCheck,
-  UserCheck,
 } from 'lucide-react';
 import { getStoredAuth, clearStoredAuth, isSuperAdmin } from '@/lib/auth';
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { label: 'Artikel & Berita', href: '/admin/artikel', icon: BookOpen },
-  { label: 'Agenda & Acara', href: '/admin/agenda', icon: CalendarDays },
-  { label: 'Maklumat Resmi', href: '/admin/maklumat', icon: Megaphone },
-  { label: 'Galeri Kegiatan', href: '/admin/galeri', icon: ImageIcon },
-  { label: 'Tanya Jawab Syariah', href: '/admin/forum-qa', icon: MessageSquareQuote },
-  { label: 'Bahtsu Masail', href: '/admin/bahtsu-masail', icon: Scroll },
-  { label: 'Pendaftaran PSMB', href: '/admin/psmb', icon: GraduationCap },
-  { label: 'Profil & Statistik', href: '/admin/profil', icon: Sliders },
-  { label: 'Manajemen Admin', href: '/admin/users', icon: Users, superadminOnly: true },
+const NAV_GROUPS: {
+  title: string;
+  items: { label: string; href: string; icon: typeof LayoutDashboard; superadminOnly?: boolean }[];
+}[] = [
+  {
+    title: 'Ringkasan',
+    items: [{ label: 'Dashboard', href: '/admin', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Konten Publikasi',
+    items: [
+      { label: 'Artikel & Berita', href: '/admin/artikel', icon: BookOpen },
+      { label: 'Agenda & Acara', href: '/admin/agenda', icon: CalendarDays },
+      { label: 'Maklumat Resmi', href: '/admin/maklumat', icon: Megaphone },
+      { label: 'Galeri Kegiatan', href: '/admin/galeri', icon: ImageIcon },
+    ],
+  },
+  {
+    title: 'Layanan Santri',
+    items: [
+      { label: 'Tanya Jawab Syariah', href: '/admin/forum-qa', icon: MessageSquareQuote },
+      { label: 'Bahtsu Masail', href: '/admin/bahtsu-masail', icon: Scroll },
+      { label: 'Pendaftaran PSMB', href: '/admin/psmb', icon: GraduationCap },
+    ],
+  },
+  {
+    title: 'Pengaturan',
+    items: [
+      { label: 'Profil & Statistik', href: '/admin/profil', icon: Sliders },
+      { label: 'Manajemen Admin', href: '/admin/users', icon: Users, superadminOnly: true },
+    ],
+  },
 ];
 
 // false saat render di server / hydration, true setelah di browser.
@@ -65,6 +85,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (!hasSession) router.replace('/admin/login');
   }, [mounted, isLoginPage, hasSession, router]);
 
+  // Tutup drawer setiap kali pindah halaman.
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
   const handleLogout = () => {
     clearStoredAuth();
     router.replace('/admin/login');
@@ -78,173 +103,167 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // Belum mounted, atau belum ada sesi (sedang redirect)
   if (!mounted || !hasSession) {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white text-sm">
-        Memuat sesi admin...
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm text-gray-500">
+          <span className="w-4 h-4 rounded-full border-2 border-green-700 border-t-transparent animate-spin" />
+          Memuat sesi admin...
+        </div>
       </div>
     );
   }
 
   const isSuper = isSuperAdmin(user);
+  const currentLabel =
+    NAV_GROUPS.flatMap((g) => g.items).find((i) => i.href === pathname)?.label ?? 'Dashboard';
 
   return (
-    <div className="min-h-screen flex bg-gray-50 text-gray-900 font-sans">
-      {/* ── Sidebar Desktop & Mobile ── */}
+    <div className="min-h-screen bg-[#FAFAF9] text-gray-900">
+      {/* ── Sidebar ── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#072a14] via-[#0D5C2B] to-[#0a4a22] text-white flex flex-col justify-between transition-transform duration-300 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-          }`}
+        className={`fixed inset-y-0 left-0 z-50 w-[264px] bg-white border-r border-gray-200/80 flex flex-col transition-transform duration-200 ease-out lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0 shadow-xl lg:shadow-none' : '-translate-x-full'
+        }`}
+        aria-label="Navigasi admin"
       >
-        <div>
-          {/* Header Brand */}
-          <div className="p-6 border-b border-white/10 flex items-center justify-between">
-            <Link href="/admin" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-yellow-400 to-yellow-500 text-gray-950 font-black flex items-center justify-center text-lg shadow-md">
-                AF
-              </div>
-              <div>
-                <h2 className="font-bold text-sm tracking-tight text-white leading-tight">Al-Fatich Admin</h2>
-                <p className="text-[11px] text-yellow-300 font-semibold">CMS Panel v2.0</p>
-              </div>
-            </Link>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden text-white/70 hover:text-white p-1"
-            >
-              <X size={20} />
-            </button>
-          </div>
+        {/* Brand */}
+        <div className="h-16 px-5 flex items-center justify-between border-b border-gray-100 shrink-0">
+          <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-green-700 text-white flex items-center justify-center text-sm font-bold shrink-0">
+              AF
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-gray-900 leading-tight truncate">
+                Al-Fatich
+              </span>
+              <span className="block text-[11px] text-gray-500 leading-tight">
+                Panel Pengelola Website
+              </span>
+            </span>
+          </Link>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden -mr-1 p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            aria-label="Tutup menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
-          {/* User Badge in Sidebar */}
-          {user && (
-            <div className="px-6 py-4 border-b border-white/10 bg-black/15">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-white/20 text-yellow-300 flex items-center justify-center font-bold text-sm">
-                  {user.nama.charAt(0)}
-                </div>
-                <div className="truncate flex-1">
-                  <p className="text-xs font-bold text-white truncate">{user.nama}</p>
-                  <div className="flex items-center gap-1 mt-0.5">
-                    <span
-                      className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full inline-block ${isSuper ? 'bg-amber-400 text-gray-950' : 'bg-green-500 text-white'
-                        }`}
-                    >
-                      {isSuper ? 'Super Admin' : 'Admin'}
-                    </span>
-                  </div>
-                </div>
+        {/* Navigasi */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter((i) => !i.superadminOnly || isSuper);
+            if (items.length === 0) return null;
+
+            return (
+              <div key={group.title} className="mb-5 last:mb-0">
+                <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  {group.title}
+                </p>
+                <ul className="space-y-0.5">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname === item.href;
+
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+                            active
+                              ? 'bg-green-50 text-green-800 font-semibold'
+                              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 font-medium'
+                          }`}
+                        >
+                          <Icon size={17} className={active ? 'text-green-700' : 'text-gray-400'} />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
+            );
+          })}
+        </nav>
+
+        {/* Bawah: akun + aksi */}
+        <div className="shrink-0 border-t border-gray-100 p-3 space-y-1">
+          {user && (
+            <div className="flex items-center gap-2.5 px-3 py-2 mb-1">
+              <span className="w-8 h-8 rounded-full bg-green-50 text-green-800 flex items-center justify-center text-xs font-bold shrink-0">
+                {user.nama.charAt(0)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-gray-900 truncate">
+                  {user.nama}
+                </span>
+                <span className="flex items-center gap-1 text-[11px] text-gray-500">
+                  {isSuper && <ShieldCheck size={11} className="text-green-700" />}
+                  {isSuper ? 'Super Admin' : 'Admin Konten'}
+                </span>
+              </span>
             </div>
           )}
 
-          {/* Navigation Links */}
-          <nav className="p-4 space-y-1.5 overflow-y-auto max-h-[calc(100vh-220px)]">
-            {NAV_ITEMS.map((item) => {
-              if (item.superadminOnly && !isSuper) return null;
-
-              const Icon = item.icon;
-              const active = pathname === item.href;
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition-all duration-200 ${active
-                      ? 'bg-white text-green-900 shadow-md font-bold'
-                      : 'text-white/80 hover:bg-white/10 hover:text-white'
-                    }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon size={18} className={active ? 'text-green-800' : 'text-yellow-400'} />
-                    <span>{item.label}</span>
-                  </div>
-                  {item.superadminOnly && (
-                    <span className="text-[10px] bg-amber-400/20 text-yellow-300 px-1.5 py-0.5 rounded font-bold uppercase">
-                      Super
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Bottom Actions */}
-        <div className="p-4 border-t border-white/10 space-y-2 bg-black/20">
           <Link
             href="/"
             target="_blank"
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors"
           >
-            <Globe size={16} className="text-green-400" />
-            <span>Lihat Website Publik</span>
+            <Globe size={17} className="text-gray-400" />
+            <span>Lihat Website</span>
           </Link>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-red-300 hover:bg-red-500/20 hover:text-red-200 transition-colors"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-red-50 hover:text-red-700 transition-colors"
           >
-            <LogOut size={16} />
-            <span>Keluar (Logout)</span>
+            <LogOut size={17} className="text-gray-400" />
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
 
-      {/* Backdrop for Mobile */}
+      {/* Backdrop untuk mobile */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-gray-900/30 lg:hidden"
+          aria-hidden="true"
         />
       )}
 
-      {/* ── Main Container ── */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-72">
+      {/* ── Konten Utama ── */}
+      <div className="lg:pl-[264px] flex flex-col min-h-screen min-w-0">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100"
-            >
-              <Menu size={22} />
-            </button>
-            <div className="hidden sm:block">
-              <span className="text-xs font-semibold text-gray-500">Panel Administrasi</span>
-              <p className="text-sm font-bold text-gray-900">Pondok Pesantren Salafi Al-Fatich</p>
-            </div>
+        <header className="sticky top-0 z-30 h-16 bg-white/85 backdrop-blur-md border-b border-gray-200/80 flex items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="lg:hidden -ml-1 p-2 rounded-lg text-gray-600 hover:bg-gray-100"
+            aria-label="Buka menu"
+          >
+            <Menu size={20} />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <h1 className="text-sm sm:text-base font-semibold text-gray-900 truncate">
+              {currentLabel}
+            </h1>
+            <p className="text-[11px] sm:text-xs text-gray-500 truncate">
+              Pondok Pesantren Salafi Al-Fatich Surabaya
+            </p>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="text-right hidden sm:block">
-                <p className="text-xs font-bold text-gray-900">{user?.nama || 'Admin'}</p>
-                <p className="text-[11px] text-gray-500">{user?.email}</p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 shadow-sm ${isSuper
-                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                    : 'bg-green-100 text-green-900 border border-green-300'
-                  }`}
-              >
-                {isSuper ? (
-                  <ShieldCheck size={14} className="text-amber-700" />
-                ) : (
-                  <UserCheck size={14} className="text-green-700" />
-                )}
-                {isSuper ? 'Super Admin' : 'Admin Konten'}
-              </span>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors"
-            >
-              Logout
-            </button>
-          </div>
+          {isSuper && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-800 text-[11px] font-semibold">
+              <ShieldCheck size={12} /> Super Admin
+            </span>
+          )}
         </header>
 
-        {/* Main Content Area */}
-        <main className="flex-1 p-4 sm:p-8 overflow-y-auto">{children}</main>
+        {/* Area konten */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">{children}</main>
       </div>
     </div>
   );

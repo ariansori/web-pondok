@@ -84,30 +84,41 @@ export default function AdminLoginPage() {
         if (res.devOtp) setDevOtpHint(res.devOtp);
         setStep(2);
         setResendCooldown(60);
-        setSuccessMsg('Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.');
+        setSuccessMsg(
+          res.devOtp
+            ? 'Mode dev: SMTP belum dikonfigurasi, kode OTP ditampilkan di bawah.'
+            : 'Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.'
+        );
       } else if (res.token && res.user) {
         // Direct login if 2FA disabled
         setStoredAuth({ ...res.user, token: res.token });
         router.push('/admin');
       }
     } catch (err: any) {
-      // Fallback local authentication simulator if backend is offline
-      if (email.trim().toLowerCase() === 'pondokputraaf@gmail.com' && password === '@Alfatich1989.') {
+      // Simulator offline HANYA saat backend benar-benar tidak terjangkau.
+      // Kalau backend menjawab (mis. 502 SMTP gagal), tampilkan pesannya apa adanya
+      // supaya masalah konfigurasi email tidak tersamar jadi "simulasi".
+      const isNetworkError = !err?.response;
+
+      if (isNetworkError && email.trim().toLowerCase() === 'pondokputraaf@gmail.com' && password === '@Alfatich1989.') {
         const mockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setMaskedEmail('pon***af@gmail.com');
+        setMaskedEmail('pon***f@gmail.com');
         setDevOtpHint(mockOtp);
         setStep(2);
         setResendCooldown(60);
-        setSuccessMsg(`Simulasi Offline: Kode OTP Anda adalah ${mockOtp}`);
-      } else if (email.trim().toLowerCase() === 'admin@alfatich.ponpes.id' && password === '@Alfatich1989.') {
+        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi Anda:');
+      } else if (isNetworkError && email.trim().toLowerCase() === 'admin@alfatich.ponpes.id' && password === '@Alfatich1989.') {
         const mockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setMaskedEmail('adm***id@alfatich.ponpes.id');
+        setMaskedEmail('adm***n@alfatich.ponpes.id');
         setDevOtpHint(mockOtp);
         setStep(2);
         setResendCooldown(60);
-        setSuccessMsg(`Simulasi Offline: Kode OTP Anda adalah ${mockOtp}`);
+        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi Anda:');
       } else {
-        setErrorMsg(err?.response?.data?.message || 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.');
+        setErrorMsg(
+          err?.response?.data?.message ||
+            'Email atau kata sandi tidak sesuai. Silakan periksa kembali.'
+        );
       }
     } finally {
       setLoading(false);
@@ -147,12 +158,17 @@ export default function AdminLoginPage() {
       const res = await resendOtpAdmin({ email: email.trim() });
       if (res.devOtp) setDevOtpHint(res.devOtp);
       setResendCooldown(60);
-      setSuccessMsg('Kode verifikasi baru berhasil dikirimkan ke email Anda.');
-    } catch {
-      const newMockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      setDevOtpHint(newMockOtp);
-      setResendCooldown(60);
-      setSuccessMsg(`Kode OTP baru (Simulasi): ${newMockOtp}`);
+      setSuccessMsg(res.devOtp ? 'Kode verifikasi baru (mode dev):' : 'Kode verifikasi baru berhasil dikirimkan ke email Anda.');
+    } catch (err: any) {
+      // Hanya simulasikan bila backend memang tidak terjangkau.
+      if (!err?.response) {
+        const newMockOtp = Math.floor(100000 + Math.random() * 900000).toString();
+        setDevOtpHint(newMockOtp);
+        setResendCooldown(60);
+        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi baru Anda:');
+      } else {
+        setErrorMsg(err?.response?.data?.message || 'Gagal mengirim ulang kode verifikasi.');
+      }
     } finally {
       setLoading(false);
     }

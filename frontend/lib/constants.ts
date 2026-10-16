@@ -17,7 +17,6 @@ export const NAV_LINKS = [
   { label: 'Beranda', href: '/' },
   {
     label: 'Profil',
-    href: '/profil',
     children: [
       { label: 'Profil', href: '/profil' },
       { label: 'Sejarah Singkat', href: '/profil/sejarah' },
@@ -30,20 +29,17 @@ export const NAV_LINKS = [
   },
   {
     label: 'Lembaga',
-    href: '/lembaga',
     children: [
-      { label: 'Semua Lembaga', href: '/lembaga' },
-      { label: 'Madrasah Al-Qur\'an (MQ)', href: '/lembaga' },
-      { label: 'Madrasah Diniyah (MADIN)', href: '/lembaga' },
-      { label: 'Raudhatul Athfal (RA)', href: '/lembaga' },
-      { label: 'Madrasah Ibtidaiyah (MI)', href: '/lembaga' },
-      { label: 'Madrasah Tsanawiyah (MTs)', href: '/lembaga' },
-      { label: 'Madrasah Aliyah (MA)', href: '/lembaga' },
+      { label: "Madrasah Al-Qur'an (MQ)", href: '/lembaga/maq' },
+      { label: 'Madrasah Diniyah (MADIN)', href: '/lembaga/md' },
+      { label: 'Raudhatul Athfal (RA)', href: '/lembaga/ra' },
+      { label: 'Madrasah Ibtidaiyah (MI)', href: '/lembaga/mi' },
+      { label: 'Madrasah Tsanawiyah (MTs)', href: '/lembaga/mts' },
+      { label: 'Madrasah Aliyah (MA)', href: '/lembaga/ma' },
     ],
   },
   {
     label: 'Informasi',
-    href: '/informasi',
     children: [
       { label: 'Agenda & Acara', href: '/informasi/agenda' },
       { label: 'Maklumat & Pengumuman', href: '/informasi/maklumat' },
@@ -51,16 +47,12 @@ export const NAV_LINKS = [
       { label: 'Virtual Tour 360°', href: '/informasi/tour' },
     ],
   },
-  {
-    label: 'Artikel',
-    href: '/artikel',
-  },
+  { label: 'Artikel', href: '/artikel' },
   {
     label: 'Forum',
-    href: '/forum',
     children: [
-      { label: 'Bahtsu Masail', href: '/forum/bahtsu-masail' },
-      { label: 'Tanya Jawab', href: '/forum/tanya-jawab' },
+      { label: 'Bahtsu Masail', href: '/bahtsu-masail' },
+      { label: 'Tanya Jawab', href: '/tanya-jawab' },
     ],
   },
 ];

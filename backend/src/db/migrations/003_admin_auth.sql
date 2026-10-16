@@ -19,13 +19,15 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- ── Seed Initial Superadmin & Admin ──
--- Note: Password hash format: salt:hash using PBKDF2 sha512 for password '@Alfatich1989.'
+-- Password default kedua akun: '@Alfatich1989.'
+-- Hash format baru: pbkdf2$iterasi$salt$hash (PBKDF2-HMAC-SHA512, 210.000 iterasi, 64 byte).
+-- Ganti password ini setelah login pertama.
 INSERT INTO users (nama, email, password, role, email_verified, two_factor_enabled, aktif)
 VALUES 
 (
   'Super Admin Al-Fatich', 
   'pondokputraaf@gmail.com', 
-  'e6c4a8f910d2b3c4:c1d6837943588da6ebc517208ef7d78a8767fe5f6d6aa6498be5d985a9757f4955f1f0a1ea370335e806c9a449fc078e6c78a05c3fb14ec81016d9a101b0460c', 
+  'pbkdf2$210000$a2d859c597c5e31a6bd599fbb0d4aeab$e8262d13149839f6cdbf1cb292f6ab590e59c0a6fae09d3136357f54391cdfd4bf5d324221931cf4c67f050f689a4f7a53bba4f2a6b59d0310feedf91d40b19b', 
   'superadmin', 
   TRUE, 
   TRUE, 
@@ -34,7 +36,7 @@ VALUES
 (
   'Admin Redaksi Konten', 
   'admin@alfatich.ponpes.id', 
-  'e6c4a8f910d2b3c4:c1d6837943588da6ebc517208ef7d78a8767fe5f6d6aa6498be5d985a9757f4955f1f0a1ea370335e806c9a449fc078e6c78a05c3fb14ec81016d9a101b0460c', 
+  'pbkdf2$210000$a2d859c597c5e31a6bd599fbb0d4aeab$e8262d13149839f6cdbf1cb292f6ab590e59c0a6fae09d3136357f54391cdfd4bf5d324221931cf4c67f050f689a4f7a53bba4f2a6b59d0310feedf91d40b19b', 
   'admin', 
   TRUE, 
   TRUE, 
@@ -42,6 +44,5 @@ VALUES
 )
 ON DUPLICATE KEY UPDATE 
   nama = VALUES(nama),
-  password = VALUES(password),
   role = VALUES(role),
   aktif = VALUES(aktif);

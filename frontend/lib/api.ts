@@ -174,9 +174,28 @@ export interface LembagaItem {
   kategori: 'dloruriyat' | 'hajiyat';
   deskripsi?: string;
   kurikulum?: string | string[];
+  /** Daftar kegiatan, satu per baris (dipisah newline) di database. */
+  kegiatan?: string | string[] | null;
+  /** URL gambar galeri, satu per baris (dipisah newline) di database. */
+  galeri?: string | string[] | null;
+  /** Poin informasi pendaftaran, satu per baris (dipisah newline) di database. */
+  info_pendaftaran?: string | string[] | null;
   icon?: string;
   sort_order?: number;
   aktif?: boolean | number;
+}
+
+/**
+ * Memecah field teks multi-baris dari database menjadi array.
+ * Menerima juga array (bila backend mengembalikan JSON) dan string dipisah koma.
+ */
+export function toLines(value?: string | string[] | null): string[] {
+  if (!value) return [];
+  const raw = Array.isArray(value) ? value : String(value).split('\n');
+  return raw
+    .flatMap((s) => String(s).split(','))
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 export interface UserItem {
@@ -209,10 +228,25 @@ export interface AdminStats {
   totalGaleri: number;
 }
 
+export interface StatItem {
+  id: number;
+  label: string;
+  label_en?: string | null;
+  value: number;
+  /** Akhiran yang ditampilkan setelah angka, mis. '+' atau ''. */
+  suffix?: string | null;
+  /** Nama icon lucide-react; lihat lib/statIcons.ts. */
+  icon?: string | null;
+  sort_order?: number;
+  updated_at?: string;
+}
+
+/** Input form statistik: dipakai untuk tambah (POST) maupun ubah (PUT). */
 export interface StatInput {
   id?: number;
-  label?: string;
+  label: string;
   value: number;
+  suffix?: string;
   icon?: string;
   sort_order?: number;
 }
@@ -462,12 +496,31 @@ export async function fetchFilosofi(): Promise<DynamicRecord[]> {
   return res.data?.data || [];
 }
 
-export async function fetchStats(): Promise<DynamicRecord[]> {
+export async function fetchStats(): Promise<StatItem[]> {
   const res = await api.get('/stats');
   return res.data?.data || [];
 }
 
-export async function updateStats(data: StatInput[] | Record<string, number | string>) {
+/** Tambah satu kartu statistik (admin). */
+export async function createStat(data: StatInput) {
+  const res = await api.post('/stats', data);
+  return res.data;
+}
+
+/** Ubah satu kartu statistik (admin). */
+export async function updateStat(id: number | string, data: Partial<StatInput>) {
+  const res = await api.put(`/stats/${id}`, data);
+  return res.data;
+}
+
+/** Hapus satu kartu statistik (admin). */
+export async function deleteStat(id: number | string) {
+  const res = await api.delete(`/stats/${id}`);
+  return res.data;
+}
+
+/** Simpan banyak kartu sekaligus; item tanpa id akan dibuat baru (admin). */
+export async function updateStats(data: StatInput[]) {
   const res = await api.put('/stats', data);
   return res.data;
 }
@@ -486,6 +539,12 @@ export async function fetchLembaga(params?: { kategori?: string }): Promise<Lemb
 
 export async function fetchLembagaById(id: number | string): Promise<LembagaItem> {
   const res = await api.get(`/lembaga/${id}`);
+  return res.data?.data;
+}
+
+/** Detail satu lembaga lewat singkatan (mis. 'maq') — dipakai halaman /lembaga/<singkatan>. */
+export async function fetchLembagaBySlug(slug: string): Promise<LembagaItem> {
+  const res = await api.get(`/lembaga/${encodeURIComponent(slug)}`);
   return res.data?.data;
 }
 

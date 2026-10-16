@@ -6,20 +6,30 @@ import {
   Save,
   Check,
   RefreshCw,
-  Users,
   School,
-  BookOpen,
   Trophy,
   Phone,
   Mail,
-  MapPin,
   Globe,
   Heart,
-  Edit3,
   AlertCircle,
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
-import { fetchProfil, fetchStats } from '@/lib/api';
+import toast from 'react-hot-toast';
+import {
+  fetchProfil,
+  fetchStats,
+  deleteStat,
+  updateStats,
+  getErrorMessage,
+  StatItem,
+  StatInput,
+} from '@/lib/api';
 import { api } from '@/lib/api';
+import { STAT_ICON_NAMES, DEFAULT_STAT_ICON, getStatIcon, normalizeStatIcon } from '@/lib/statIcons';
 
 interface ProfilData {
   nama_pesantren?: string;
@@ -38,13 +48,15 @@ interface ProfilData {
   misi?: string;
 }
 
-interface StatsData {
-  total_santri?: number;
-  total_pengajar?: number;
-  total_alumni?: number;
-  total_lembaga?: number;
-  tahun_berdiri?: number;
-}
+/** Satu baris editor kartu statistik (angka disimpan sebagai string agar mudah diketik). */
+type StatForm = {
+  id: number | null;
+  label: string;
+  value: string;
+  suffix: string;
+  icon: string;
+  sort_order: number;
+};
 
 const DEFAULT_PROFIL: ProfilData = {
   nama_pesantren: 'Pondok Pesantren Salafi Al-Fatich',
@@ -63,47 +75,159 @@ const DEFAULT_PROFIL: ProfilData = {
   misi: '1. Menyelenggarakan pendidikan Islam berdasarkan al-Qur\'an, al-Hadits, dan kitab-kitab klasik ulama salaf.\n2. Membangun generasi hafizh al-Qur\'an yang berakhlak mulia.\n3. Mengembangkan keilmuan Islam melalui kajian fiqih, hadits, dan ilmu syariah.',
 };
 
-const DEFAULT_STATS: StatsData = {
-  total_santri: 850,
-  total_pengajar: 45,
-  total_alumni: 3200,
-  total_lembaga: 6,
-};
+const emptyStatRow = (): StatForm => ({
+  id: null,
+  label: '',
+  value: '',
+  suffix: '+',
+  icon: DEFAULT_STAT_ICON,
+  sort_order: 0,
+});
 
 export default function AdminProfilPage() {
   const [profil, setProfil] = useState<ProfilData>(DEFAULT_PROFIL);
-  const [stats, setStats] = useState<StatsData>(DEFAULT_STATS);
+  const [statRows, setStatRows] = useState<StatForm[]>([]);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
   const [activeTab, setActiveTab] = useState<'identitas' | 'visi_misi' | 'statistik' | 'kontak'>('identitas');
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
+  // Data statistik kartu beranda (tabel `stats`): diambil & disimpan lewat /api/stats.
+  // reloadKey menaikkan nilai sehingga data diambil ulang dari server setelah perubahan.
+  const [reloadKey, setReloadKey] = useState(0);
+  const reloadStats = () => setReloadKey((k) => k + 1);
+
   useEffect(() => {
+    let cancelled = false;
     fetchProfil()
-      .then(data => { if (data) setProfil({ ...DEFAULT_PROFIL, ...data }); })
+      .then((data) => { if (!cancelled && data) setProfil({ ...DEFAULT_PROFIL, ...data }); })
       .catch(() => {});
+
     fetchStats()
-      .then(data => { if (data) setStats({ ...DEFAULT_STATS, ...data }); })
-      .catch(() => {});
-  }, []);
+      .then((data) => {
+        if (cancelled) return;
+        setStatRows(
+          data.map((item: StatItem, i: number) => ({
+            id: item.id,
+            label: item.label ?? '',
+            value: String(item.value ?? 0),
+            suffix: item.suffix ?? '',
+            icon: normalizeStatIcon(item.icon),
+            sort_order: item.sort_order ?? i + 1,
+          })),
+        );
+        setStatsError('');
+      })
+      .catch((err) => {
+        if (!cancelled) setStatsError(getErrorMessage(err, 'Gagal memuat data statistik'));
+      })
+      .finally(() => {
+        if (!cancelled) setStatsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const handleSaveProfil = async () => {
     setSaving(true);
     try {
       await api.put('/profil', profil);
-    } catch {}
-    setSaving(false);
-    setSavedMsg('Profil berhasil disimpan!');
-    setTimeout(() => setSavedMsg(''), 3000);
+      setSavedMsg('Profil berhasil disimpan!');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyimpan profil'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ── Editor kartu statistik beranda ──
+
+  const updateRow = (index: number, patch: Partial<StatForm>) =>
+    setStatRows((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+  const handleAddRow = () => {
+    setStatRows((rows) => [
+      ...rows,
+      { ...emptyStatRow(), sort_order: rows.length + 1 },
+    ]);
+  };
+
+  const handleDeleteRow = async (index: number) => {
+    const row = statRows[index];
+
+    // Baris yang belum tersimpan cukup dibuang dari state.
+    if (!row.id) {
+      setStatRows((rows) => rows.filter((_, i) => i !== index));
+      return;
+    }
+
+    if (!confirm(`Hapus statistik "${row.label || 'tanpa label'}"?`)) return;
+
+    try {
+      await deleteStat(row.id);
+      setStatRows((rows) => rows.filter((_, i) => i !== index));
+      toast.success('Statistik dihapus');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menghapus statistik'));
+    }
+  };
+
+  const handleMoveRow = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    setStatRows((rows) => {
+      if (target < 0 || target >= rows.length) return rows;
+      const next = [...rows];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((row, i) => ({ ...row, sort_order: i + 1 }));
+    });
   };
 
   const handleSaveStats = async () => {
+    if (statRows.length === 0) {
+      toast.error('Minimal satu data statistik harus diisi');
+      return;
+    }
+
+    const payload: StatInput[] = [];
+    for (const [index, row] of statRows.entries()) {
+      const label = row.label.trim();
+      const value = Number(row.value);
+
+      if (!label) {
+        toast.error(`Baris #${index + 1}: label statistik wajib diisi`);
+        return;
+      }
+      if (row.value.trim() === '' || !Number.isInteger(value) || value < 0) {
+        toast.error(`Baris #${index + 1}: nilai harus bilangan bulat 0 atau lebih`);
+        return;
+      }
+
+      payload.push({
+        ...(row.id ? { id: row.id } : {}),
+        label,
+        value,
+        suffix: row.suffix.trim(),
+        icon: row.icon || DEFAULT_STAT_ICON,
+        sort_order: index + 1,
+      });
+    }
+
     setSaving(true);
     try {
-      await api.put('/stats', stats);
-    } catch {}
-    setSaving(false);
-    setSavedMsg('Statistik berhasil diperbarui!');
-    setTimeout(() => setSavedMsg(''), 3000);
+      await updateStats(payload);
+      toast.success('Data statistik diperbarui');
+      setSavedMsg('Statistik berhasil diperbarui!');
+      setTimeout(() => setSavedMsg(''), 3000);
+      reloadStats(); // ambil ulang dari server, termasuk id baris yang baru dibuat
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyimpan statistik'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const TABS = [
@@ -277,7 +401,7 @@ export default function AdminProfilPage() {
       {/* ── Tab: Statistik ── */}
       {activeTab === 'statistik' && (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <Trophy size={18} className="text-green-700" />
               Data Statistik Pesantren
@@ -288,37 +412,150 @@ export default function AdminProfilPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {[
-              { key: 'total_santri', label: 'Total Santri Aktif', icon: Users, color: 'text-blue-700 bg-blue-50' },
-              { key: 'total_pengajar', label: 'Total Pengajar / Ustadz', icon: School, color: 'text-green-700 bg-green-50' },
-              { key: 'total_alumni', label: 'Total Alumni', icon: Trophy, color: 'text-purple-700 bg-purple-50' },
-              { key: 'total_lembaga', label: 'Jumlah Lembaga / Unit', icon: BookOpen, color: 'text-orange-700 bg-orange-50' },
-            ].map(field => {
-              const FieldIcon = field.icon;
-              return (
-                <div key={field.key} className="border border-gray-100 rounded-2xl p-4">
-                  <div className={`w-10 h-10 rounded-xl ${field.color} flex items-center justify-center mb-3`}>
-                    <FieldIcon size={18} />
-                  </div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">{field.label}</label>
-                  <input
-                    type="number"
-                    value={stats[field.key as keyof StatsData] as number || 0}
-                    onChange={e => setStats({ ...stats, [field.key]: Number(e.target.value) })}
-                    min={0}
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-lg font-black text-gray-900 focus:outline-none focus:border-green-600"
-                  />
-                </div>
-              );
-            })}
-          </div>
+          {statsError && (
+            <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs px-4 py-3 flex items-center justify-between gap-4">
+              <span>{statsError}</span>
+              <button onClick={reloadStats} className="font-bold underline">
+                Coba lagi
+              </button>
+            </div>
+          )}
 
-          <div className="flex justify-end pt-4 border-t border-gray-100">
+          {statsLoading ? (
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="animate-pulse h-24 bg-gray-100 rounded-2xl" />
+              ))}
+            </div>
+          ) : statRows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-200 p-8 text-center">
+              <p className="text-sm text-gray-500">
+                Belum ada data statistik. Section statistik di beranda akan disembunyikan sampai
+                data diisi.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {statRows.map((row, index) => {
+                const PreviewIcon = getStatIcon(row.icon);
+                const numeric = Number(row.value);
+                const preview =
+                  row.value.trim() !== '' && Number.isFinite(numeric)
+                    ? `${numeric.toLocaleString('id-ID')}${row.suffix}`
+                    : '—';
+
+                return (
+                  <div key={row.id ?? `baru-${index}`} className="border border-gray-100 rounded-2xl p-4">
+                    <div className="flex flex-wrap items-end gap-3">
+                      {/* Pratinjau icon */}
+                      <div className="w-11 h-11 rounded-xl bg-green-50 text-green-700 flex items-center justify-center shrink-0">
+                        <PreviewIcon size={20} />
+                      </div>
+
+                      <div className="flex-1 min-w-[180px]">
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Label</label>
+                        <input
+                          type="text"
+                          value={row.label}
+                          onChange={(e) => updateRow(index, { label: e.target.value })}
+                          placeholder="Mis: Jumlah Santri"
+                          maxLength={100}
+                          className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-green-600"
+                        />
+                      </div>
+
+                      <div className="w-28">
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Nilai</label>
+                        <input
+                          type="number"
+                          value={row.value}
+                          onChange={(e) => updateRow(index, { value: e.target.value })}
+                          min={0}
+                          placeholder="1250"
+                          className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-900 focus:outline-none focus:border-green-600"
+                        />
+                      </div>
+
+                      <div className="w-24">
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Akhiran</label>
+                        <input
+                          type="text"
+                          value={row.suffix}
+                          onChange={(e) => updateRow(index, { suffix: e.target.value })}
+                          placeholder="+"
+                          maxLength={10}
+                          className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-center font-bold focus:outline-none focus:border-green-600"
+                        />
+                      </div>
+
+                      <div className="w-44">
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Icon</label>
+                        <select
+                          value={row.icon}
+                          onChange={(e) => updateRow(index, { icon: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-green-600"
+                        >
+                          {STAT_ICON_NAMES.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Aksi baris */}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveRow(index, -1)}
+                          disabled={index === 0}
+                          title="Naikkan urutan"
+                          className="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveRow(index, 1)}
+                          disabled={index === statRows.length - 1}
+                          title="Turunkan urutan"
+                          className="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRow(index)}
+                          title="Hapus statistik"
+                          className="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-gray-400 mt-2">
+                      Tampil di beranda: <span className="font-bold text-gray-600">{preview}</span>
+                      {row.id === null && <span className="ml-2 text-amber-600">(belum disimpan)</span>}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="px-5 py-2.5 rounded-xl border border-green-200 text-green-800 bg-green-50 hover:bg-green-100 text-xs font-bold transition-all flex items-center gap-2 justify-center"
+            >
+              <Plus size={14} /> Tambah Statistik
+            </button>
             <button
               onClick={handleSaveStats}
-              disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold shadow-md transition-all flex items-center gap-2"
+              disabled={saving || statsLoading}
+              className="px-6 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold shadow-md transition-all flex items-center gap-2 justify-center disabled:opacity-60"
             >
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               {saving ? 'Menyimpan...' : 'Update Statistik'}

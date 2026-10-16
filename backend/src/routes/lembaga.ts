@@ -18,11 +18,24 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({ success: true, data: rows });
 }));
 
-// GET /api/lembaga/:id
-router.get('/:id', asyncHandler(async (req, res) => {
-  const [rows] = await pool.query('SELECT * FROM lembaga WHERE id = ?', [req.params.id]);
+// GET /api/lembaga/:idOrSlug — menerima ID angka maupun singkatan (mis. "maq").
+// Dipakai halaman /lembaga/<singkatan>.
+router.get('/:idOrSlug', asyncHandler(async (req, res) => {
+  const key = String(req.params.idOrSlug).trim();
+  const numericId = Number(key);
+
+  const [rows] = await pool.query(
+    Number.isInteger(numericId) && numericId > 0
+      ? 'SELECT * FROM lembaga WHERE id = ? LIMIT 1'
+      : 'SELECT * FROM lembaga WHERE LOWER(singkatan) = LOWER(?) LIMIT 1',
+    [Number.isInteger(numericId) && numericId > 0 ? numericId : key],
+  );
+
   const data = (rows as unknown[])[0];
-  if (!data) { res.status(404).json({ success: false, message: 'Lembaga tidak ditemukan' }); return; }
+  if (!data) {
+    res.status(404).json({ success: false, message: 'Lembaga tidak ditemukan' });
+    return;
+  }
   res.json({ success: true, data });
 }));
 

@@ -12,7 +12,7 @@ import {
     verifyToken,
     type UserRole,
 } from '../lib/authUtils';
-import { sendOtpEmail } from '../lib/mailer';
+import { sendOtpEmail, type SendOtpResult } from '../lib/mailer';
 import { text, fail } from '../lib/validate';
 
 interface UserRow extends RowDataPacket {
@@ -29,6 +29,12 @@ interface UserRow extends RowDataPacket {
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 menit
 const OTP_INVALID_MESSAGE = 'Kode OTP tidak valid atau telah kedaluwarsa';
 
+/**
+ * Kode OTP boleh dibocorkan ke response HANYA di luar production, dan hanya
+ * sebagai fallback saat SMTP belum dikonfigurasi (mode dev tanpa email).
+ */
+const EXPOSE_DEV_OTP = process.env.NODE_ENV !== 'production';
+
 // Perbandingan waktu-konstan agar tidak bocor lewat timing
 function safeEqual(a: string, b: string): boolean {
     const bufA = Buffer.from(a);
@@ -44,7 +50,7 @@ async function findActiveUserByEmail(email: string): Promise<UserRow | undefined
     return rows[0];
 }
 
-async function issueOtp(user: UserRow): Promise<void> {
+async function issueOtp(user: UserRow): Promise<SendOtpResult & { otp: string }> {
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
@@ -53,7 +59,22 @@ async function issueOtp(user: UserRow): Promise<void> {
         expiresAt,
         user.id,
     ]);
-    await sendOtpEmail(user.email, otp, user.nama);
+    const result = await sendOtpEmail(user.email, otp, user.nama);
+    return { ...result, otp };
+}
+
+/**
+ * Field respons OTP. Di production `devOtp` tidak pernah ikut dikirim.
+ * Saat SMTP aktif, kode juga tidak perlu dibocorkan ke browser.
+ */
+function otpResponseFields(delivery: SendOtpResult, otp: string) {
+    if (EXPOSE_DEV_OTP && delivery.channel === 'dev-log') {
+        return {
+            devOtp: otp,
+            message: 'SMTP belum dikonfigurasi — kode OTP ditampilkan langsung (mode dev).',
+        };
+    }
+    return { message: 'Kode verifikasi 6 digit telah dikirimkan ke email Anda' };
 }
 
 // Contoh: pondokputraaf@gmail.com -> pon***f@gmail.com
@@ -96,11 +117,23 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
         }
     }
 
+    let delivery: SendOtpResult & { otp: string };
     try {
-        await issueOtp(user);
+        delivery = await issueOtp(user);
     } catch (err) {
-        console.error('Gagal mengirim OTP:', err);
+        console.error('Gagal membuat OTP:', err);
         fail(res, 502, 'Gagal mengirim kode verifikasi. Silakan coba lagi.');
+        return;
+    }
+
+    // OTP sudah tersimpan di DB tapi tidak mungkin sampai ke pengguna
+    // (production tanpa SMTP, atau SMTP error). Jangan bilang "terkirim".
+    if (delivery.channel === 'none') {
+        fail(
+            res,
+            502,
+            'Kode verifikasi tidak dapat dikirim. Hubungi Super Admin untuk memeriksa konfigurasi email server.',
+        );
         return;
     }
 
@@ -111,7 +144,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
         maskedEmail: maskEmail(user.email),
         role: user.role,
         nama: user.nama,
-        message: 'Kode verifikasi 6 digit telah dikirimkan ke email Anda',
+        ...otpResponseFields(delivery, delivery.otp),
     });
 });
 
@@ -164,12 +197,26 @@ export const resendOtp = asyncHandler(async (req: Request, res: Response) => {
     // Hanya kirim ke akun aktif, tetapi respons selalu sama
     // agar endpoint ini tidak bisa dipakai untuk menebak email terdaftar.
     const user = await findActiveUserByEmail(email);
+    let delivery: (SendOtpResult & { otp: string }) | null = null;
+
     if (user) {
         try {
-            await issueOtp(user);
+            delivery = await issueOtp(user);
         } catch (err) {
             console.error('Gagal mengirim ulang OTP:', err);
+            fail(res, 502, 'Gagal mengirim kode verifikasi. Silakan coba lagi.');
+            return;
         }
+    }
+
+    // Di luar production tanpa SMTP, tampilkan kode agar admin tidak terkunci.
+    if (delivery && EXPOSE_DEV_OTP && delivery.channel === 'dev-log') {
+        res.json({
+            success: true,
+            devOtp: delivery.otp,
+            message: 'SMTP belum dikonfigurasi — kode OTP baru ditampilkan langsung (mode dev).',
+        });
+        return;
     }
 
     res.json({

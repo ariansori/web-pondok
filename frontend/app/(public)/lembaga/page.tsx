@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { ChevronRight, BookOpen, Star, School, Layers, Award, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import { fetchLembaga, LembagaItem } from '@/lib/api';
+import { fetchLembaga, toLines, LembagaItem } from '@/lib/api';
+import { getLembagaTheme, toSlug } from '@/lib/lembagaTheme';
 
 const TABS = ['Semua', 'Dloruriyat', 'Hajiyat'] as const;
 
+/** Konten cadangan bila API belum mengembalikan data. */
 const DEFAULT_LEMBAGA = [
   {
     id: 'maq',
@@ -14,10 +16,7 @@ const DEFAULT_LEMBAGA = [
     singkatan: 'MAQ',
     kategori: 'dloruriyat',
     desc: "Program unggulan hafalan dan pemahaman Al-Qur'an 30 Juz secara mendalam dengan metode talaqqi yang bersambung sanadnya hingga Rasulullah SAW.",
-    kurikulum: ["Tahfidz Al-Qur'an 30 Juz", "Tajwid Dasar & Lanjutan", "Qira'ah Sab'ah", "Tafsir Al-Qur'an", "Ilmu Hadits"],
-    icon: BookOpen,
-    color: '#169645',
-    bg: '#F0FFF4',
+    kurikulum: ["Tahfidz Al-Qur'an 30 Juz", 'Tajwid Dasar & Lanjutan', "Qira'ah Sab'ah", "Tafsir Al-Qur'an", 'Ilmu Hadits'],
   },
   {
     id: 'md',
@@ -25,10 +24,7 @@ const DEFAULT_LEMBAGA = [
     singkatan: 'MD',
     kategori: 'dloruriyat',
     desc: 'Lembaga pendidikan agama Islam yang mengkaji kitab-kitab turats (klasik) secara sistematis dengan metode sorogan dan bandongan.',
-    kurikulum: ['Fiqih (Fathul Qarib)', 'Aqidah (Ummul Barahin)', 'Nahwu (Jurumiyah/Alfiyah)', 'Sharaf (Matan Bina)', 'Hadits (Riyadhus Shalihin)', 'Tafsir Jalalain'],
-    icon: BookOpen,
-    color: '#0D5C2B',
-    bg: '#E8F5E9',
+    kurikulum: ['Fiqih (Fathul Qarib)', 'Aqidah (Ummul Barahin)', 'Nahwu (Jurumiyah/Alfiyah)', 'Sharaf (Matan Bina)'],
   },
   {
     id: 'ra',
@@ -36,10 +32,7 @@ const DEFAULT_LEMBAGA = [
     singkatan: 'RA',
     kategori: 'hajiyat',
     desc: 'Pendidikan anak usia dini (4-6 tahun) dengan nuansa Islami yang menyenangkan dan stimulatif berbasis Kurikulum Kemenag RI.',
-    kurikulum: ['Kurikulum Merdeka Kemenag', 'Pengenalan Huruf Hijaiyah', 'Doa-Doa Harian', 'Akhlaq Dasar', 'Seni & Kreativitas Islami'],
-    icon: Star,
-    color: '#F4B41A',
-    bg: '#FFFBEB',
+    kurikulum: ['Kurikulum Merdeka Kemenag', 'Pengenalan Huruf Hijaiyah', 'Doa-Doa Harian', 'Akhlaq Dasar'],
   },
   {
     id: 'mi',
@@ -48,9 +41,6 @@ const DEFAULT_LEMBAGA = [
     kategori: 'hajiyat',
     desc: 'Setingkat SD dengan kurikulum terpadu antara ilmu agama dan ilmu pengetahuan umum berbasis Kementerian Agama RI.',
     kurikulum: ["Al-Qur'an Hadits", 'Aqidah Akhlaq', 'Fiqih', 'SKI', 'Bahasa Arab', 'Matematika', 'IPAS'],
-    icon: School,
-    color: '#169645',
-    bg: '#F0FFF4',
   },
   {
     id: 'mts',
@@ -58,10 +48,7 @@ const DEFAULT_LEMBAGA = [
     singkatan: 'MTs',
     kategori: 'hajiyat',
     desc: 'Setingkat SMP dengan pendalaman ilmu agama Islam dan penguasaan ilmu pengetahuan modern secara berimbang.',
-    kurikulum: ['Aqidah Akhlaq Lanjutan', 'Fiqih & Ushul Fiqih', 'SKI', 'Bahasa Arab Lanjutan', 'IPA Terpadu', 'IPS', 'Matematika', 'Bahasa Inggris'],
-    icon: Layers,
-    color: '#0D5C2B',
-    bg: '#E8F5E9',
+    kurikulum: ['Aqidah Akhlaq Lanjutan', 'Fiqih & Ushul Fiqih', 'SKI', 'Bahasa Arab Lanjutan', 'IPA Terpadu'],
   },
   {
     id: 'ma',
@@ -69,52 +56,42 @@ const DEFAULT_LEMBAGA = [
     singkatan: 'MA',
     kategori: 'hajiyat',
     desc: 'Setingkat SMA dengan program keislaman lanjutan, peminatan IPA/IPS, dan persiapan menuju perguruan tinggi berkualitas.',
-    kurikulum: ['Ushul Fiqih', 'Tafsir & Ilmu Tafsir', 'Hadits & Ilmu Hadits', 'Bahasa Arab Lanjutan', 'Sains / Sosial / Bahasa', 'Persiapan Masuk PTKIN/PTN'],
-    icon: Award,
-    color: '#F4B41A',
-    bg: '#FFFBEB',
+    kurikulum: ['Ushul Fiqih', 'Tafsir & Ilmu Tafsir', 'Hadits & Ilmu Hadits', 'Sains / Sosial / Bahasa'],
   },
 ];
 
-const ICONS_MAP: Record<string, any> = {
-  maq: BookOpen,
-  md: BookOpen,
-  ra: Star,
-  mi: School,
-  mts: Layers,
-  ma: Award,
+type KartuLembaga = {
+  id: string;
+  nama: string;
+  singkatan: string;
+  kategori: string;
+  desc: string;
+  kurikulum: string[];
 };
 
 export default function LembagaPage() {
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Semua');
-  const [lembagaList, setLembagaList] = useState(DEFAULT_LEMBAGA);
+  const [lembagaList, setLembagaList] = useState<KartuLembaga[]>(DEFAULT_LEMBAGA);
 
   useEffect(() => {
     fetchLembaga()
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped = data.map((item: LembagaItem, i: number) => {
-            const fallback = DEFAULT_LEMBAGA[i % DEFAULT_LEMBAGA.length];
-            const parsedKurikulum = Array.isArray(item.kurikulum)
-              ? item.kurikulum
-              : typeof item.kurikulum === 'string'
-              ? item.kurikulum.split(',').map(s => s.trim())
-              : fallback.kurikulum;
+        if (!Array.isArray(data) || data.length === 0) return;
 
-            return {
-              id: String(item.id),
-              nama: item.nama,
-              singkatan: item.singkatan || fallback.singkatan,
-              kategori: item.kategori || fallback.kategori,
-              desc: item.deskripsi || fallback.desc,
-              kurikulum: parsedKurikulum,
-              icon: fallback.icon,
-              color: fallback.color,
-              bg: fallback.bg,
-            };
-          });
-          setLembagaList(mapped);
-        }
+        const mapped: KartuLembaga[] = data.map((item: LembagaItem, i: number) => {
+          const fallback = DEFAULT_LEMBAGA[i % DEFAULT_LEMBAGA.length];
+          const kurikulum = toLines(item.kurikulum);
+
+          return {
+            id: String(item.id),
+            nama: item.nama,
+            singkatan: item.singkatan || fallback.singkatan,
+            kategori: item.kategori || fallback.kategori,
+            desc: item.deskripsi || fallback.desc,
+            kurikulum: kurikulum.length > 0 ? kurikulum : fallback.kurikulum,
+          };
+        });
+        setLembagaList(mapped);
       })
       .catch(() => {});
   }, []);
@@ -164,22 +141,25 @@ export default function LembagaPage() {
         {/* Cards */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-7">
           {filtered.map((item) => {
-            const Icon = item.icon || BookOpen;
+            const theme = getLembagaTheme(item.singkatan);
+            const Icon = theme.icon;
+            const href = `/lembaga/${toSlug(item.nama, item.singkatan)}`;
+
             return (
               <div key={item.id} className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden card-hover flex flex-col justify-between">
                 <div>
                   {/* Header */}
-                  <div className="p-6 flex items-center gap-4" style={{ background: `${item.color}10` }}>
+                  <div className="p-6 flex items-center gap-4" style={{ background: `${theme.color}10` }}>
                     <div
                       className="w-14 h-14 rounded-2xl flex items-center justify-center shadow"
-                      style={{ background: item.color }}
+                      style={{ background: theme.color }}
                     >
                       <Icon size={24} className="text-white" />
                     </div>
                     <div>
                       <span
                         className="text-xs font-bold uppercase tracking-widest"
-                        style={{ color: item.color }}
+                        style={{ color: theme.color }}
                       >
                         {item.kategori}
                       </span>
@@ -192,7 +172,7 @@ export default function LembagaPage() {
                     <p className="text-gray-600 text-sm leading-relaxed mb-5">{item.desc}</p>
 
                     <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                      Fokus & Kurikulum Pokok
+                      Fokus &amp; Kurikulum Pokok
                     </h4>
                     <ul className="space-y-2 mb-6">
                       {item.kurikulum.map((k, idx) => (
@@ -206,13 +186,18 @@ export default function LembagaPage() {
                 </div>
 
                 {/* Footer Action */}
-                <div className="p-6 pt-0 mt-auto border-t border-gray-50 flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-400">Pondok Pesantren Al-Fatich</span>
+                <div className="p-6 pt-0 mt-auto border-t border-gray-50 flex items-center justify-between gap-3">
                   <Link
-                    href="/psmb"
+                    href={href}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-green-700 hover:text-green-800 transition-colors"
                   >
-                    Daftar Masuk <ChevronRight size={14} />
+                    Lihat Halaman <ChevronRight size={14} />
+                  </Link>
+                  <Link
+                    href="/psmb"
+                    className="text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    Daftar Masuk
                   </Link>
                 </div>
               </div>

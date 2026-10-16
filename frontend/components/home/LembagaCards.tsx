@@ -164,7 +164,7 @@ export function LembagaCards() {
                 anyItem.foto ||
                 anyItem.image ||
                 `/images/lembaga/${singkatan.toLowerCase()}.jpg`,
-              href: '/lembaga',
+              href: `/lembaga/${singkatan.toLowerCase()}`,
             };
           });
           setLembagaList(mapped);
