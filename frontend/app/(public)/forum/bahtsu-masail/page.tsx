@@ -103,9 +103,9 @@ export default function BahtsuMasailPage() {
   });
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Header Banner ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
@@ -115,12 +115,12 @@ export default function BahtsuMasailPage() {
             <span className="text-white font-medium">Bahtsu Masail</span>
           </nav>
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-3 py-1 bg-yellow-400/20 text-yellow-300 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <Scroll size={13} />
               Musyawarah Fiqih Kontemporer
             </span>
           </div>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 tracking-tight">
             Hasil Bahtsu Masail
           </h1>
           <p className="text-white/80 max-w-2xl text-base sm:text-lg">
@@ -178,14 +178,13 @@ export default function BahtsuMasailPage() {
                   <span className="px-3 py-1 bg-green-50 text-green-700 rounded-full text-xs font-bold">
                     {item.kategori}
                   </span>
-                  <span className="text-xs font-semibold px-2.5 py-1 bg-amber-100 text-amber-900 rounded-full flex items-center gap-1">
+                  <span className="text-xs font-semibold px-2.5 py-1 bg-[#EBF3EE] text-[#0A2E1C] border border-[#D5E3DA] rounded-full flex items-center gap-1">
                     <Calendar size={12} /> Keputusan {item.tahun}
                   </span>
                 </div>
 
                 <h3
                   className="text-xl font-bold text-gray-900 group-hover:text-green-700 transition-colors mb-3 leading-snug"
-                  style={{ fontFamily: 'var(--font-playfair)' }}
                 >
                   {item.judul}
                 </h3>
@@ -241,12 +240,12 @@ export default function BahtsuMasailPage() {
               </button>
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4 leading-snug" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4 leading-snug tracking-tight">
               {activeModal.judul}
             </h2>
 
-            <div className="bg-amber-50/60 p-5 rounded-2xl border border-amber-200/50 mb-6">
-              <h4 className="text-xs font-extrabold uppercase text-amber-900 mb-2">Ringkasan Masalah (Tashawwurul Mas&apos;alah)</h4>
+            <div className="bg-[#EBF3EE] p-5 rounded-2xl border border-[#D5E3DA] mb-6">
+              <h4 className="text-xs font-extrabold uppercase text-[#0A2E1C] mb-2">Ringkasan Masalah (Tashawwurul Mas&apos;alah)</h4>
               <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
                 {activeModal.deskripsi}
               </p>

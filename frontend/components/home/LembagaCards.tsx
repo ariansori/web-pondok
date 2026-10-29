@@ -187,14 +187,6 @@ export function LembagaCards() {
               unggul dalam ilmu agama sekaligus siap menghadapi tantangan zaman.
             </p>
           </div>
-
-          <Link
-            href="/lembaga"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold shrink-0 hover:underline underline-offset-4"
-            style={{ color: 'var(--color-green-primary)' }}
-          >
-            Lihat semua lembaga <ArrowUpRight size={16} />
-          </Link>
         </div>
 
         {/* Grid */}

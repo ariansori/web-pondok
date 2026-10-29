@@ -1,0 +1,1 @@
+{"version":3,"file":"rateLimit.d.ts","sourceRoot":"","sources":["../../src/middleware/rateLimit.ts"],"names":[],"mappings":"AAcA,+EAA+E;AAC/E,eAAO,MAAM,aAAa,sDAIzB,CAAC;AAEF,uDAAuD;AACvD,eAAO,MAAM,YAAY,sDAIxB,CAAC;AAEF,2FAA2F;AAC3F,eAAO,MAAM,UAAU,sDAKtB,CAAC;AAEF,wEAAwE;AACxE,eAAO,MAAM,gBAAgB,sDAI5B,CAAC;AAEF,2FAA2F;AAC3F,eAAO,MAAM,eAAe,sDAAgF,CAAC"}

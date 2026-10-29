@@ -194,20 +194,20 @@ export default function PSMBPage() {
       : null;
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Hero Banner with Countdown ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 sm:py-20 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-yellow-400/10 rounded-full blur-3xl pointer-events-none" />
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 sm:py-20 text-white relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[#169645]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center sm:text-left">
           <div className="flex items-center justify-center sm:justify-start gap-2 mb-4">
-            <span className="px-3.5 py-1 bg-yellow-400 text-gray-950 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md">
+            <span className="px-3.5 py-1 bg-[#EBF3EE] text-[#0A2E1C] rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md">
               <Sparkles size={14} /> PSMB T.A. {PSMB_PERIOD}
             </span>
           </div>
 
           <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
             <div className="max-w-2xl">
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-4 tracking-tight">
                 Penerimaan Santri Murid Baru
               </h1>
               <p className="text-white/80 text-base sm:text-lg leading-relaxed mb-6">
@@ -217,7 +217,7 @@ export default function PSMBPage() {
                 {!expired && (
                   <a
                     href="#formulir"
-                    className="px-8 py-3.5 rounded-full bg-yellow-400 hover:bg-yellow-300 text-gray-950 font-bold text-sm shadow-xl transition-all hover:scale-105"
+                    className="px-8 py-3.5 rounded-full bg-[#169645] hover:bg-[#0A2E1C] text-white font-bold text-sm shadow-xl transition-all hover:scale-105"
                   >
                     Daftar Online Sekarang ↓
                   </a>
@@ -237,7 +237,7 @@ export default function PSMBPage() {
 
             {/* Countdown Box */}
             <div className="bg-black/30 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/20 text-center w-full lg:w-auto shadow-2xl">
-              <p className="text-xs font-bold uppercase tracking-widest text-yellow-300 mb-1">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#22B056] mb-1">
                 {expired ? 'Pendaftaran Reguler Ditutup' : 'Batas Akhir Pendaftaran Reguler'}
               </p>
               <p className="text-white/80 text-sm font-semibold mb-4">{PSMB_DEADLINE_LABEL}</p>
@@ -267,7 +267,7 @@ export default function PSMBPage() {
         <section>
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-extrabold text-green-700 uppercase tracking-widest">Tahapan Mudah</span>
-            <h2 className="text-3xl font-bold text-gray-900 mt-1" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h2 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">
               Alur Pendaftaran Santri Baru
             </h2>
             <p className="text-gray-600 text-sm mt-2">
@@ -287,7 +287,7 @@ export default function PSMBPage() {
                 <div className="w-10 h-10 rounded-xl bg-green-700 text-white flex items-center justify-center font-black text-sm mb-4 shadow-md">
                   {step.step}
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2" style={{ fontFamily: 'var(--font-playfair)' }}>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">
                   {step.title}
                 </h3>
                 <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">{step.desc}</p>
@@ -300,7 +300,7 @@ export default function PSMBPage() {
         <section>
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-extrabold text-green-700 uppercase tracking-widest">Pendidikan Berjenjang</span>
-            <h2 className="text-3xl font-bold text-gray-900 mt-1" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h2 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">
               Jenjang Pendidikan Yang Dibuka
             </h2>
           </div>
@@ -315,10 +315,10 @@ export default function PSMBPage() {
                   {item.kode}
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+                  <h3 className="text-xl font-bold text-gray-900">
                     {item.nama}
                   </h3>
-                  <p className="text-xs font-bold text-yellow-600 uppercase tracking-wide">{item.setara}</p>
+                  <p className="text-xs font-bold text-[#169645] uppercase tracking-wide">{item.setara}</p>
                   <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">{item.focus}</p>
                 </div>
               </div>
@@ -330,10 +330,10 @@ export default function PSMBPage() {
         <section className="bg-gradient-to-br from-green-900 to-green-800 rounded-3xl p-8 sm:p-12 text-white shadow-xl">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
             <div>
-              <span className="px-3 py-1 bg-yellow-400 text-gray-900 rounded-full text-xs font-black uppercase tracking-wider mb-4 inline-block">
+              <span className="px-3 py-1 bg-[#EBF3EE] text-[#0A2E1C] rounded-full text-xs font-black uppercase tracking-wider mb-4 inline-block">
                 Dokumen Administratif
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold mb-4 leading-tight" style={{ fontFamily: 'var(--font-playfair)' }}>
+              <h2 className="text-2xl sm:text-3xl font-bold mb-4 leading-tight tracking-tight">
                 Persyaratan Berkas Pendaftaran
               </h2>
               <p className="text-white/80 text-sm leading-relaxed mb-6">
@@ -344,7 +344,7 @@ export default function PSMBPage() {
             <div className="space-y-3">
               {SYARAT_LIST.map((syarat) => (
                 <div key={syarat} className="flex items-start gap-3 bg-white/10 backdrop-blur-sm p-3.5 rounded-2xl border border-white/10">
-                  <CheckCircle2 size={18} className="text-yellow-400 flex-shrink-0 mt-0.5" />
+                  <CheckCircle2 size={18} className="text-[#22B056] flex-shrink-0 mt-0.5" />
                   <span className="text-xs sm:text-sm text-white/90 leading-snug">{syarat}</span>
                 </div>
               ))}
@@ -359,7 +359,7 @@ export default function PSMBPage() {
 
             <div className="text-center max-w-xl mx-auto mb-8">
               <span className="text-xs font-extrabold text-green-700 uppercase tracking-widest">Formulir Resmi</span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1" style={{ fontFamily: 'var(--font-playfair)' }}>
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1 tracking-tight">
                 Pendaftaran Online Santri Baru
               </h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1">
@@ -369,10 +369,10 @@ export default function PSMBPage() {
 
             {expired && !successData ? (
               <div className="text-center py-10 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+                <div className="w-16 h-16 rounded-full bg-[#EBF3EE] text-[#0A2E1C] flex items-center justify-center mx-auto">
                   <AlertCircle size={36} />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+                <h3 className="text-xl font-bold text-gray-900">
                   Pendaftaran Online Telah Ditutup
                 </h3>
                 <p className="text-gray-600 text-sm max-w-md mx-auto">
@@ -425,7 +425,7 @@ export default function PSMBPage() {
                       <span className="px-3 py-1 bg-green-50 text-green-800 rounded-full text-xs font-bold">
                         Pendaftaran Berhasil Diterima
                       </span>
-                      <h3 className="text-2xl sm:text-3xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+                      <h3 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
                         Alhamdulillah, Data Anda Telah Terkirim!
                       </h3>
                       <p className="text-gray-600 text-sm max-w-md mx-auto">
@@ -452,7 +452,7 @@ export default function PSMBPage() {
                       </div>
                       <div className="flex justify-between text-xs text-gray-500">
                         <span>Status:</span>
-                        <span className="font-bold text-amber-600">Menunggu Verifikasi Berkas</span>
+                        <span className="font-bold text-[#52665A]">Menunggu Verifikasi Berkas</span>
                       </div>
                     </div>
 
@@ -712,7 +712,7 @@ export default function PSMBPage() {
                           </div>
                         </div>
 
-                        <div className="p-4 bg-amber-50 rounded-xl border border-amber-200/60 text-xs text-amber-900 leading-relaxed">
+                        <div className="p-4 bg-[#EBF3EE] rounded-xl border border-[#D5E3DA] text-xs text-[#0A2E1C] leading-relaxed">
                           Dengan menekan tombol <strong>Kirim Pendaftaran</strong>, saya menyatakan bahwa data yang diisikan adalah benar dan bersedia mengikuti prosedur seleksi PSMB PP Al-Fatich.
                         </div>
                       </div>
@@ -742,7 +742,7 @@ export default function PSMBPage() {
                           type="button"
                           disabled={submitting}
                           onClick={handleSubmitFinal}
-                          className="ml-auto px-8 py-3.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-gray-950 font-bold text-sm shadow-xl transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="ml-auto px-8 py-3.5 rounded-xl bg-[#169645] hover:bg-[#0A2E1C] text-white font-bold text-sm shadow-xl transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <Send size={16} /> {submitting ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Sekarang'}
                         </button>
@@ -759,7 +759,7 @@ export default function PSMBPage() {
         <section className="max-w-4xl mx-auto">
           <div className="text-center mb-8">
             <span className="text-xs font-extrabold text-green-700 uppercase tracking-widest">Pusat Bantuan</span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1 tracking-tight">
               Pertanyaan Seputar PSMB (FAQ)
             </h2>
           </div>

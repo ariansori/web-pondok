@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { CalendarDays, Search, ChevronRight, Calendar, MapPin, X } from 'lucide-react';
-import { fetchAgenda, getErrorMessage, AgendaItem } from '@/lib/api';
+import { CalendarDays, Search, ChevronRight, Calendar, MapPin, X, Download, FileText, Image as ImageIcon } from 'lucide-react';
+import { fetchAgenda, getErrorMessage, AgendaItem, getMediaUrl } from '@/lib/api';
 import { formatDateShort, formatDateLong } from '@/lib/utils';
 
 type AgendaStatus = AgendaItem['status'];
@@ -90,23 +90,23 @@ export default function PublicAgendaPage() {
   }, [selectedItem]);
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner Header ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
             <ChevronRight size={14} />
-            <Link href="/informasi" className="hover:text-white transition-colors">Informasi</Link>
+            <span className="text-white/60">Informasi</span>
             <ChevronRight size={14} />
             <span className="text-white font-medium">Agenda & Kegiatan</span>
           </nav>
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-3 py-1 bg-yellow-400/20 text-yellow-300 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <CalendarDays size={13} /> Jadwal Kegiatan Santri
             </span>
           </div>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 tracking-tight">
             Agenda Pesantren Al-Fatich
           </h1>
           <p className="text-white/80 max-w-2xl text-sm sm:text-base leading-relaxed">
@@ -140,7 +140,7 @@ export default function PublicAgendaPage() {
                   className="px-4 py-2 rounded-xl text-xs font-bold transition-all"
                   style={
                     statusFilter === s.value
-                      ? { background: '#0D5C2B', color: '#ffffff', boxShadow: '0 2px 8px rgba(13,92,43,0.25)' }
+                      ? { background: '#0A2E1C', color: '#ffffff', boxShadow: '0 2px 8px rgba(13,92,43,0.25)' }
                       : { background: '#f3f4f6', color: '#374151' }
                   }
                 >
@@ -159,7 +159,7 @@ export default function PublicAgendaPage() {
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === cat
-                      ? 'bg-yellow-400 text-gray-950 font-bold'
+                      ? 'bg-[#EBF3EE] text-[#0A2E1C] font-bold'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                     }`}
                 >
@@ -227,7 +227,7 @@ export default function PublicAgendaPage() {
                   {/* Date Badge Banner */}
                   <div
                     className="flex-shrink-0 w-24 sm:w-28 flex flex-col items-center justify-center p-4 text-white text-center transition-colors"
-                    style={{ background: 'linear-gradient(180deg, #169645, #0D5C2B)' }}
+                    style={{ background: 'linear-gradient(180deg, #169645, #0A2E1C)' }}
                   >
                     <span className="text-3xl sm:text-4xl font-black leading-none">{dateInfo.day}</span>
                     <span className="text-xs sm:text-sm font-bold text-green-200 uppercase mt-1 tracking-wider">
@@ -326,8 +326,7 @@ export default function PublicAgendaPage() {
 
             <h3
               id="agenda-modal-title"
-              className="text-xl sm:text-2xl font-bold text-gray-900 mb-4"
-              style={{ fontFamily: 'var(--font-playfair)' }}
+              className="text-xl sm:text-2xl font-bold text-gray-900 mb-4 tracking-tight"
             >
               {selectedItem.judul}
             </h3>
@@ -356,9 +355,53 @@ export default function PublicAgendaPage() {
             </div>
 
             {selectedItem.deskripsi && (
-              <div className="mb-6">
+              <div className="mb-5">
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Keterangan Kegiatan</p>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{selectedItem.deskripsi}</p>
+              </div>
+            )}
+
+            {/* Pamflet / Poster Acara */}
+            {selectedItem.gambar_url && (
+              <div className="mb-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Pamflet / Poster Resmi</p>
+                {selectedItem.gambar_url.endsWith('.pdf') ? (
+                  <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-200">
+                    <FileText size={32} className="text-red-500 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-800">Dokumen PDF Resmi</p>
+                      <p className="text-xs text-gray-400 truncate">{selectedItem.gambar_url.split('/').pop()}</p>
+                    </div>
+                    <a
+                      href={getMediaUrl(selectedItem.gambar_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      className="shrink-0 px-3 py-2 bg-red-50 text-red-700 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-red-100 transition-colors"
+                    >
+                      <Download size={13} /> Buka PDF
+                    </a>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="w-full rounded-2xl overflow-hidden border border-gray-200 bg-gray-50">
+                      <img
+                        src={getMediaUrl(selectedItem.gambar_url)}
+                        alt={`Pamflet ${selectedItem.judul}`}
+                        className="w-full object-contain max-h-72"
+                      />
+                    </div>
+                    <a
+                      href={getMediaUrl(selectedItem.gambar_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      className="w-full flex items-center justify-center gap-2 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-colors"
+                    >
+                      <Download size={15} /> Unduh Pamflet
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 

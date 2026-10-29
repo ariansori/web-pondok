@@ -7,8 +7,7 @@
     "dev": "bun --watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "migrate": "bun src/db/migrate.ts",
-    "seed": "bun src/db/seed.ts"
+    "migrate": "node scripts/migrate.js"
   },
   "dependencies": {
     "compression": "^1.7.4",

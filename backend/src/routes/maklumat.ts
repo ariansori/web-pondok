@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAdmin } from '../middleware/auth';
 import {
   getMaklumats,
   getMaklumatById,
@@ -11,8 +12,8 @@ const router = Router();
 
 router.get('/', getMaklumats);
 router.get('/:id', getMaklumatById);
-router.post('/', createMaklumat);
-router.put('/:id', updateMaklumat);
-router.delete('/:id', deleteMaklumat);
+router.post('/', ...requireAdmin, createMaklumat);
+router.put('/:id', ...requireAdmin, updateMaklumat);
+router.delete('/:id', ...requireAdmin, deleteMaklumat);
 
 export default router;

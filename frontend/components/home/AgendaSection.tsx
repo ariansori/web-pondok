@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Calendar, MapPin, ChevronRight, Pin } from 'lucide-react';
+import { Calendar, MapPin, ChevronRight, Pin, Eye, FileText, Image as ImageIcon } from 'lucide-react';
 import { formatDateShort } from '@/lib/utils';
-import { fetchAgenda, fetchMaklumat, AgendaItem, MaklumatItem } from '@/lib/api';
+import { fetchAgenda, fetchMaklumat, AgendaItem, MaklumatItem, getMediaUrl } from '@/lib/api';
+import { MaklumatModal } from '@/components/ui/MaklumatModal';
 
 const STATUS_STYLES = {
   upcoming: { bg: '#EBF5EB', color: '#169645', label: 'Upcoming' },
@@ -15,13 +16,14 @@ const STATUS_STYLES = {
 export function AgendaMaklumatSection() {
   const [agendas, setAgendas] = useState<AgendaItem[]>([]);
   const [maklumats, setMaklumats] = useState<MaklumatItem[]>([]);
+  const [activeMaklumatModal, setActiveMaklumatModal] = useState<MaklumatItem | null>(null);
 
   const [loadingAgenda, setLoadingAgenda] = useState(true);
   const [loadingMaklumat, setLoadingMaklumat] = useState(true);
 
   useEffect(() => {
-    // Fetch 3 Agenda Terdekat
-    fetchAgenda({ limit: 3, status: 'upcoming' })
+    // Fetch 4 Agenda Terdekat
+    fetchAgenda({ limit: 4, status: 'upcoming' })
       .then(data => {
         if (data) setAgendas(data);
       })
@@ -58,7 +60,7 @@ export function AgendaMaklumatSection() {
             <div className="flex items-end justify-between mb-6">
               <div>
                 <span className="badge-green mb-2 inline-block">Kegiatan</span>
-                <h2 className="text-2xl md:text-3xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+                <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[#0F1713]">
                   Agenda Pesantren
                 </h2>
               </div>
@@ -70,7 +72,7 @@ export function AgendaMaklumatSection() {
             <div className="flex flex-col gap-4">
               {loadingAgenda ? (
                 // UX: Skeleton Loading Agenda
-                [...Array(3)].map((_, i) => (
+                [...Array(4)].map((_, i) => (
                   <div key={i} className="animate-pulse flex bg-white rounded-2xl border border-gray-100 h-28 overflow-hidden">
                     <div className="w-20 md:w-24 bg-gray-200"></div>
                     <div className="flex-1 p-4 md:p-5 space-y-3">
@@ -125,10 +127,10 @@ export function AgendaMaklumatSection() {
           <div className="flex flex-col">
             <div className="flex items-end justify-between mb-6">
               <div>
-                <span className="inline-block px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-bold uppercase mb-2">
+                <span className="badge-gold mb-2 inline-block">
                   Warta Resmi
                 </span>
-                <h2 className="text-2xl md:text-3xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+                <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[#0F1713]">
                   Maklumat Terbaru
                 </h2>
               </div>
@@ -157,31 +159,72 @@ export function AgendaMaklumatSection() {
               ) : (
                 maklumats.map((item) => {
                   const isPenting = Boolean(item.penting);
+                  const isPdf = item.file_url ? item.file_url.toLowerCase().endsWith('.pdf') : false;
+                  const hasFile = Boolean(item.file_url);
 
                   return (
-                    <div key={item.id} className={`block bg-white rounded-2xl p-4 md:p-5 border transition-all duration-300 hover:shadow-lg ${isPenting ? 'border-amber-300 shadow-amber-500/5 bg-gradient-to-r from-amber-50/30 to-white' : 'border-gray-100'}`}>
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        {isPenting && (
-                          <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded-full text-[10px] md:text-xs font-extrabold flex items-center gap-1">
-                            <Pin size={10} className="rotate-45" /> PENTING
-                          </span>
+                    <div
+                      key={item.id}
+                      onClick={() => setActiveMaklumatModal(item)}
+                      className={`group cursor-pointer bg-white rounded-2xl p-4 md:p-5 border transition-all duration-300 hover:shadow-lg hover:border-green-300 ${
+                        isPenting
+                          ? 'border-amber-300 shadow-amber-500/5 bg-gradient-to-r from-amber-50/30 to-white'
+                          : 'border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap mb-2">
+                            {isPenting && (
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded-full text-[10px] md:text-xs font-extrabold flex items-center gap-1 shadow-xs">
+                                <Pin size={10} className="rotate-45" /> PENTING
+                              </span>
+                            )}
+                            <span className="px-2 py-0.5 bg-green-50 text-green-700 rounded-full text-[10px] md:text-xs font-bold uppercase">
+                              {item.kategori}
+                            </span>
+                            {hasFile && (
+                              <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[10px] md:text-xs font-semibold flex items-center gap-1">
+                                {isPdf ? <FileText size={10} /> : <ImageIcon size={10} />}
+                                {isPdf ? 'PDF' : 'Pamflet'}
+                              </span>
+                            )}
+                            <span className="text-[10px] md:text-xs text-gray-500 flex items-center gap-1">
+                              <Calendar size={12} />
+                              {formatTanggal(item.published_at || item.created_at)}
+                            </span>
+                          </div>
+
+                          <h3 className="font-bold text-gray-900 text-sm md:text-base group-hover:text-green-700 transition-colors mb-1.5 leading-snug">
+                            {item.judul}
+                          </h3>
+
+                          <p className="text-gray-600 text-xs md:text-sm line-clamp-2 leading-relaxed">
+                            {item.konten}
+                          </p>
+                        </div>
+
+                        {/* Thumbnail pamflet if available */}
+                        {hasFile && !isPdf && (
+                          <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shrink-0 relative group-hover:border-green-500 transition-colors">
+                            <img
+                              src={getMediaUrl(item.file_url)}
+                              alt={`Lampiran ${item.judul}`}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                            />
+                            <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <Eye size={14} className="text-white drop-shadow" />
+                            </div>
+                          </div>
                         )}
-                        <span className="px-2 py-0.5 bg-green-50 text-green-700 rounded-full text-[10px] md:text-xs font-bold uppercase">
-                          {item.kategori}
-                        </span>
-                        <span className="text-[10px] md:text-xs text-gray-500 flex items-center gap-1">
-                          <Calendar size={12} />
-                          {formatTanggal(item.published_at || item.created_at)}
-                        </span>
                       </div>
 
-                      <h3 className="font-bold text-gray-900 text-sm md:text-base hover:text-green-700 transition-colors mb-2">
-                        {item.judul}
-                      </h3>
-
-                      <p className="text-gray-600 text-sm md:text-base line-clamp-1 leading-relaxed">
-                        {item.konten}
-                      </p>
+                      <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-xs font-semibold text-green-700 group-hover:text-green-800">
+                        <span className="flex items-center gap-1">
+                          <Eye size={13} /> Baca Maklumat Lengkap
+                        </span>
+                        <ChevronRight size={14} className="transition-transform group-hover:translate-x-1" />
+                      </div>
                     </div>
                   );
                 })
@@ -191,6 +234,12 @@ export function AgendaMaklumatSection() {
 
         </div>
       </div>
+
+      {/* ── Enhanced Modal Pembaca Surat Maklumat ── */}
+      <MaklumatModal
+        item={activeMaklumatModal}
+        onClose={() => setActiveMaklumatModal(null)}
+      />
     </section>
   );
 }

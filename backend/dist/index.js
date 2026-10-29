@@ -23,6 +23,9 @@ const stats_1 = __importDefault(require("./routes/stats"));
 const auth_1 = __importDefault(require("./routes/auth"));
 const users_1 = __importDefault(require("./routes/users"));
 const adminStats_1 = __importDefault(require("./routes/adminStats"));
+const upload_1 = __importDefault(require("./routes/upload"));
+const penulis_1 = __importDefault(require("./routes/penulis"));
+const pendiri_1 = __importDefault(require("./routes/pendiri"));
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3500';
@@ -50,6 +53,7 @@ app.get('/health', (_req, res) => {
 });
 // ── API Routes ──
 app.use('/api/auth', auth_1.default);
+app.use('/api/upload', upload_1.default);
 app.use('/api/users', users_1.default);
 app.use('/api/admin/stats', adminStats_1.default);
 app.use('/api/profil', profil_1.default);
@@ -58,6 +62,8 @@ app.use('/api/agenda', agenda_1.default);
 app.use('/api/maklumat', maklumat_1.default);
 app.use('/api/galeri', galeri_1.default);
 app.use('/api/artikel', artikel_1.default);
+app.use('/api/penulis', penulis_1.default);
+app.use('/api/pendiri', pendiri_1.default);
 app.use('/api/forum', forum_1.default);
 app.use('/api/psmb', psmb_1.default);
 app.use('/api/stats', stats_1.default);

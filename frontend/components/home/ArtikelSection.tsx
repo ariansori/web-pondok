@@ -22,22 +22,22 @@ export function ArtikelSection() {
   }, []);
 
   return (
-    <section className="py-16 md:py-24" style={{ background: 'var(--color-off-white)' }}>
+    <section className="py-16 md:py-24 bg-white border-y border-gray-100 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* ── Header Section ── */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 md:mb-12 gap-4">
           <div>
             <span className="badge-green mb-3 inline-block">Literasi Santri</span>
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[#0F1713]">
               Khazanah & Artikel
             </h2>
-            <p className="text-gray-600 text-sm md:text-base mt-2 max-w-2xl">
+            <p className="text-[#52665A] text-sm md:text-base mt-2 max-w-2xl">
               Tulisan, kajian fiqih, dan wawasan keislaman terbaru dari Asatidz Pondok Pesantren Al-Fatich.
             </p>
           </div>
           <Link
             href="/artikel"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white border border-gray-200 text-green-700 font-semibold text-sm hover:bg-green-50 hover:border-green-200 hover:gap-2.5 transition-all shadow-sm"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white border border-[#D5E3DA] text-[#169645] font-semibold text-sm hover:bg-[#EBF3EE] hover:gap-2.5 transition-all shadow-2xs"
           >
             Lihat Semua <ChevronRight size={16} />
           </Link>
@@ -82,7 +82,7 @@ export function ArtikelSection() {
                     ) : (
                       <>
                         <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
-                        <BookOpen size={40} className="text-white/40 group-hover:scale-110 group-hover:text-yellow-300 transition-all duration-300" />
+                        <BookOpen size={40} className="text-white/40 group-hover:scale-110 group-hover:text-[#EBF3EE] transition-all duration-300" />
                       </>
                     )}
                     <span className="absolute top-3 right-3 px-3 py-1 rounded-full text-[11px] font-bold bg-white/20 backdrop-blur-md text-white tracking-wide uppercase">
@@ -104,13 +104,10 @@ export function ArtikelSection() {
                   </div>
 
                   {/* Judul & Ringkasan */}
-                  <h3
-                    className="text-lg md:text-xl font-bold text-gray-900 group-hover:text-green-700 transition-colors mb-3 line-clamp-2 leading-snug"
-                    style={{ fontFamily: 'var(--font-playfair)' }}
-                  >
+                  <h3 className="text-lg md:text-xl font-bold text-[#0F1713] group-hover:text-[#169645] transition-colors mb-3 line-clamp-2 leading-snug tracking-tight">
                     {item.judul}
                   </h3>
-                  <p className="text-gray-600 text-sm leading-relaxed line-clamp-3 mb-6">
+                  <p className="text-[#52665A] text-sm leading-relaxed line-clamp-3 mb-6">
                     {item.ringkasan}
                   </p>
                 </div>

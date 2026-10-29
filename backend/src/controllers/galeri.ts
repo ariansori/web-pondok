@@ -35,6 +35,31 @@ export const getGaleri = asyncHandler(async (req: Request, res: Response) => {
     res.json({ success: true, data: rows });
 });
 
+// GET /api/galeri/:id
+export const getGaleriById = asyncHandler(async (req: Request, res: Response) => {
+    const id = parseId(req.params.id);
+    if (!id) {
+        fail(res, 400, 'ID tidak valid');
+        return;
+    }
+
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM galeri WHERE id = ?', [id]);
+    if (rows.length === 0) {
+        fail(res, 404, 'Item galeri tidak ditemukan');
+        return;
+    }
+
+    res.json({ success: true, data: rows[0] });
+});
+
+const isSafeMediaUrl = (val: string): boolean => {
+    if (!val) return false;
+    if (val.startsWith('/uploads/') || val.startsWith('/images/') || val.startsWith('./') || val.startsWith('/')) {
+        return true;
+    }
+    return isHttpUrl(val);
+};
+
 // POST /api/galeri (admin)
 export const createGaleri = asyncHandler(async (req: Request, res: Response) => {
     const body = req.body ?? {};
@@ -48,8 +73,8 @@ export const createGaleri = asyncHandler(async (req: Request, res: Response) => 
         fail(res, 400, 'Judul dan URL foto/video wajib diisi');
         return;
     }
-    if (!isHttpUrl(url) || (thumbnailInput && !isHttpUrl(thumbnailInput))) {
-        fail(res, 400, 'URL harus diawali http:// atau https://');
+    if (!isSafeMediaUrl(url) || (thumbnailInput && !isSafeMediaUrl(thumbnailInput))) {
+        fail(res, 400, 'URL tidak valid. Gunakan tautan http/https atau upload file gambar/video');
         return;
     }
     if (!isOneOf(TIPE, tipe)) {
@@ -61,7 +86,7 @@ export const createGaleri = asyncHandler(async (req: Request, res: Response) => 
         return;
     }
 
-    // Foto: gambar itu sendiri jadi thumbnail. Video: URL video bukan gambar, jadi dikosongkan.
+    // Foto: gambar itu sendiri jadi thumbnail. Video: gunakan thumbnailInput jika ada.
     const thumbnail = thumbnailInput || (tipe === 'foto' ? url : '');
 
     const [result] = await pool.query<ResultSetHeader>(
@@ -117,8 +142,8 @@ export const updateGaleri = asyncHandler(async (req: Request, res: Response) => 
     }
     if (body.url !== undefined) {
         const url = text(body.url, 500);
-        if (!isHttpUrl(url)) {
-            fail(res, 400, 'URL harus diawali http:// atau https://');
+        if (!isSafeMediaUrl(url)) {
+            fail(res, 400, 'URL tidak valid. Gunakan tautan http/https atau upload file gambar/video');
             return;
         }
         fields.push('url = ?');
@@ -126,8 +151,8 @@ export const updateGaleri = asyncHandler(async (req: Request, res: Response) => 
     }
     if (body.thumbnail !== undefined) {
         const thumbnail = text(body.thumbnail, 500); // '' = hapus thumbnail
-        if (thumbnail && !isHttpUrl(thumbnail)) {
-            fail(res, 400, 'URL thumbnail harus diawali http:// atau https://');
+        if (thumbnail && !isSafeMediaUrl(thumbnail)) {
+            fail(res, 400, 'URL thumbnail tidak valid. Gunakan tautan http/https atau upload file gambar');
             return;
         }
         fields.push('thumbnail = ?');

@@ -188,7 +188,7 @@ export default function AdminLoginPage() {
               style={{ background: 'linear-gradient(135deg, #F4B41A, #D4970E)' }}>
               <span className="text-gray-950 font-black">AF</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
               Portal Admin Pesantren
             </h1>
             <p className="text-xs text-green-700 font-bold uppercase tracking-wider mt-1">

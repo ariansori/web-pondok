@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { HeroSection } from '@/components/home/HeroSection';
 import { StatsCounter } from '@/components/home/StatsCounter';
-import { ProfilPreview } from '@/components/home/ProfilPreview';
+import { ProfilPreview } from '@/components/home/SejarahPreview';
 import { LembagaCards } from '@/components/home/LembagaCards';
 import { AgendaMaklumatSection } from '@/components/home/AgendaSection';
 import { ArtikelSection } from '@/components/home/ArtikelSection';

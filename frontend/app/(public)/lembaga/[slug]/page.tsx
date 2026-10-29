@@ -12,6 +12,8 @@ import {
   ArrowRight,
   Phone,
   AlertCircle,
+  Sparkles,
+  Building2,
 } from 'lucide-react';
 import { fetchLembagaBySlug, fetchLembaga, toLines, LembagaItem } from '@/lib/api';
 import { getLembagaTheme, toSlug } from '@/lib/lembagaTheme';
@@ -90,11 +92,11 @@ export default function LembagaDetailPage() {
 
   if (loading) {
     return (
-      <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
-        <div className="h-56 animate-pulse" style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} />
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-          <div className="h-32 bg-white rounded-2xl animate-pulse border border-gray-100" />
-          <div className="h-64 bg-white rounded-2xl animate-pulse border border-gray-100" />
+      <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+        <div className="h-56 animate-pulse" style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
+          <div className="h-32 bg-white rounded-3xl animate-pulse border border-gray-100" />
+          <div className="h-64 bg-white rounded-3xl animate-pulse border border-gray-100" />
         </div>
       </div>
     );
@@ -102,18 +104,18 @@ export default function LembagaDetailPage() {
 
   if (notFound || !lembaga) {
     return (
-      <div className="pt-20 min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--color-off-white)' }}>
+      <div className="pt-24 sm:pt-28 min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--color-off-white)' }}>
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 text-center max-w-md">
-          <AlertCircle size={40} className="text-amber-500 mx-auto mb-4" />
+          <AlertCircle size={40} className="text-[#52665A] mx-auto mb-4" />
           <h1 className="text-xl font-bold text-gray-900 mb-2">Lembaga tidak ditemukan</h1>
           <p className="text-sm text-gray-600 mb-6">
-            Halaman untuk &ldquo;{slug}&rdquo; tidak tersedia. Silakan pilih lembaga dari daftar.
+            Halaman untuk &ldquo;{slug}&rdquo; tidak tersedia. Silakan pilih lembaga dari navigasi.
           </p>
           <Link
-            href="/lembaga"
+            href="/"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-sm font-bold transition-colors"
           >
-            Lihat Semua Lembaga <ArrowRight size={16} />
+            Kembali ke Beranda <ArrowRight size={16} />
           </Link>
         </div>
       </div>
@@ -127,201 +129,254 @@ export default function LembagaDetailPage() {
   const kegiatan = toLines(lembaga.kegiatan);
   const galeri = toLines(lembaga.galeri);
   const infoDaftar = toLines(lembaga.info_pendaftaran);
-  const kategoriLabel = lembaga.kategori === 'dloruriyat' ? 'Dloruriyat' : 'Hajiyat';
+  const kategoriLabel = lembaga.kategori === 'dloruriyat' ? 'Dloruriyat (Utama)' : 'Hajiyat (Formal)';
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
-      {/* ── Hero ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-12 sm:py-16">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex flex-wrap items-center gap-2 text-white/60 text-xs sm:text-sm mb-5">
-            <Link href="/" className="hover:text-white">Beranda</Link>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+      {/* ── Hero Section ── */}
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-14 sm:py-18 relative overflow-hidden">
+        {/* Subtle decorative glow */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <nav className="flex flex-wrap items-center gap-2 text-white/60 text-xs sm:text-sm mb-6">
+            <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
             <ChevronRight size={14} />
-            <Link href="/lembaga" className="hover:text-white">Lembaga</Link>
+            <span className="text-white/60">Lembaga</span>
             <ChevronRight size={14} />
-            <span className="text-white font-medium">{singkatan}</span>
+            <span className="text-white font-medium">{singkatan || lembaga.nama}</span>
           </nav>
 
-          <div className="flex items-start gap-4 sm:gap-5">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-              <Icon size={28} className="text-white" />
+          <div className="flex flex-col sm:flex-row items-start gap-5 sm:gap-6">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 shadow-lg backdrop-blur-sm">
+              <Icon size={34} className="text-white" />
             </div>
             <div className="min-w-0">
-              <span className="inline-block text-[11px] sm:text-xs font-bold uppercase tracking-widest text-yellow-300 mb-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-[11px] sm:text-xs font-bold uppercase tracking-widest mb-2.5 border border-white/20">
+                <Sparkles size={12} />
                 {kategoriLabel}
               </span>
               <h1
-                className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight"
-                style={{ fontFamily: 'var(--font-playfair)' }}
+                className="text-white text-2xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight"
               >
                 {lembaga.nama}
               </h1>
               {singkatan && (
-                <p className="text-white/70 text-sm mt-1">Program {singkatan} &bull; Pondok Pesantren Al-Fatich</p>
+                <p className="text-white/80 text-sm sm:text-base mt-2 font-medium">
+                  Unit Pendidikan {singkatan} &bull; Pondok Pesantren Salafi Al-Fatich Surabaya
+                </p>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10 sm:space-y-14">
-        {/* ── 1. Deskripsi ── */}
-        <section>
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3">Tentang Lembaga</h2>
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-7">
-            <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-              {lembaga.deskripsi || 'Deskripsi lembaga ini belum diisi.'}
-            </p>
+      {/* ── Main Layout: Consistent max-w-7xl Width with Home & Profile ── */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 sm:gap-10 items-start">
+          
+          {/* ── Left / Main Content (2 Spans on Desktop) ── */}
+          <div className="lg:col-span-2 space-y-10">
+            {/* 1. Tentang Lembaga */}
+            <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 space-y-6">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-green-700">Profil Unit</span>
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1 tracking-tight">
+                  Tentang {lembaga.nama}
+                </h2>
+              </div>
+              <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
+                {lembaga.deskripsi || 'Deskripsi lembaga ini belum diisi.'}
+              </p>
 
-            {kurikulum.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-100">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                  Fokus &amp; Kurikulum Pokok
-                </h3>
-                <ul className="grid sm:grid-cols-2 gap-2.5">
-                  {kurikulum.map((k, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-                      <CheckCircle2 size={16} className="text-green-600 flex-shrink-0 mt-0.5" />
-                      <span>{k}</span>
+              {kurikulum.length > 0 && (
+                <div className="pt-6 border-t border-gray-100">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-green-600" />
+                    Fokus Pembelajaran &amp; Kurikulum Pokok
+                  </h3>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {kurikulum.map((k, i) => (
+                      <div
+                        key={i}
+                        className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50/70 border border-gray-100/80 text-sm text-gray-700"
+                      >
+                        <CheckCircle2 size={16} className="text-green-600 flex-shrink-0 mt-0.5" />
+                        <span className="leading-snug">{k}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 2. Kegiatan Rutin */}
+            <section className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <CalendarDays size={22} className="text-green-700" />
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                  Kegiatan Rutin &amp; Pembiasaan
+                </h2>
+              </div>
+              {kegiatan.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-dashed border-gray-200 p-8 text-sm text-gray-400 text-center">
+                  Daftar kegiatan belum diisi.
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {kegiatan.map((k, i) => (
+                    <div
+                      key={i}
+                      className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-5 flex items-start gap-3.5 hover:border-green-200 hover:shadow-md transition-all group"
+                    >
+                      <span
+                        className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 transition-transform group-hover:scale-110"
+                        style={{ background: `${theme.color}18`, color: theme.color }}
+                      >
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <p className="text-sm text-gray-700 leading-relaxed font-medium">{k}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* 3. Galeri Kegiatan */}
+            <section className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <ImageIcon size={22} className="text-green-700" />
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                  Dokumentasi &amp; Galeri
+                </h2>
+              </div>
+              {galeri.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-dashed border-gray-200 p-8 text-sm text-gray-400 text-center">
+                  Foto galeri kegiatan belum diunggah.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  {galeri.map((src, i) => (
+                    <div
+                      key={i}
+                      className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-gray-100 bg-white shadow-sm hover:shadow-md transition-shadow"
+                    >
+                      <GalleryTile
+                        src={src}
+                        alt={`${lembaga.nama} — dokumentasi ${i + 1}`}
+                        singkatan={singkatan || 'AF'}
+                        color={theme.color}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* ── Right Column: Sidebar (Pendaftaran, Kontak & Lembaga Lainnya) ── */}
+          <div className="space-y-8">
+            {/* Box Informasi Pendaftaran & WhatsApp */}
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-lg shadow-green-950/5 p-6 sm:p-7 space-y-6 lg:sticky lg:top-24">
+              <div className="flex items-center gap-2.5 border-b border-gray-100 pb-4">
+                <div className="w-10 h-10 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center text-green-700 shrink-0">
+                  <ClipboardList size={20} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-900 text-base">Pendaftaran Santri</h3>
+                  <p className="text-xs text-gray-400">Penerimaan Santri Murid Baru (PSMB)</p>
+                </div>
+              </div>
+
+              {infoDaftar.length === 0 ? (
+                <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">
+                  Pendaftaran untuk unit ini dibuka sesuai kalender akademik PP Al-Fatich. Untuk informasi syarat dan jadwal, silakan hubungi narahubung pesantren.
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {infoDaftar.map((info, i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm text-gray-700">
+                      <CheckCircle2 size={15} className="text-green-600 flex-shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{info}</span>
                     </li>
                   ))}
                 </ul>
+              )}
+
+              <div className="space-y-2.5 pt-2 border-t border-gray-100">
+                <Link
+                  href="/psmb"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-green-700 hover:bg-green-800 text-white text-sm font-bold shadow-md shadow-green-900/10 transition-all hover:scale-[1.02]"
+                >
+                  Daftar Online (PSMB) <ArrowRight size={15} />
+                </Link>
+
+                {WHATSAPP_ADMIN && (
+                  <a
+                    href={getWhatsAppUrl(
+                      WHATSAPP_ADMIN,
+                      `Assalamu'alaikum, saya ingin bertanya tentang informasi pendaftaran ${lembaga.nama}.`,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border border-green-200 bg-green-50/70 hover:bg-green-100 text-green-800 text-sm font-bold transition-all hover:scale-[1.02]"
+                  >
+                    <Phone size={15} /> Tanya via WhatsApp
+                  </a>
+                )}
+              </div>
+
+              {/* Sekilas Informasi Kelembagaan */}
+              <div className="pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-500">
+                <div className="flex items-center justify-between">
+                  <span>Kategori</span>
+                  <span className="font-semibold text-gray-800">{kategoriLabel}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Naungan</span>
+                  <span className="font-semibold text-gray-800">PP Al-Fatich Surabaya</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Status</span>
+                  <span className="font-semibold text-green-700">Aktif &bull; Terdaftar</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Navigasi Lembaga Lainnya */}
+            {lainnya.length > 1 && (
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Building2 size={16} className="text-green-700" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                    Unit Pendidikan Lainnya
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {lainnya
+                    .filter((l) => toSlug(l.nama, l.singkatan) !== slug.toLowerCase())
+                    .map((l) => {
+                      const t = getLembagaTheme(l.singkatan);
+                      return (
+                        <Link
+                          key={String(l.id)}
+                          href={`/lembaga/${toSlug(l.nama, l.singkatan)}`}
+                          className="group flex items-center justify-between p-3 rounded-2xl border border-gray-100 hover:border-green-300 hover:bg-green-50/40 text-sm font-semibold text-gray-700 transition-all"
+                        >
+                          <div className="flex items-center gap-2.5 truncate">
+                            <t.icon size={16} style={{ color: t.color }} className="shrink-0" />
+                            <span className="truncate">{l.nama}</span>
+                          </div>
+                          <ChevronRight size={14} className="text-gray-300 group-hover:text-green-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+                        </Link>
+                      );
+                    })}
+                </div>
               </div>
             )}
           </div>
-        </section>
 
-        {/* ── 2. Kegiatan ── */}
-        <section>
-          <div className="flex items-center gap-2.5 mb-3">
-            <CalendarDays size={20} className="text-green-700" />
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900">Kegiatan Rutin</h2>
-          </div>
-          {kegiatan.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-6 text-sm text-gray-500 text-center">
-              Daftar kegiatan belum diisi.
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-3">
-              {kegiatan.map((k, i) => (
-                <div
-                  key={i}
-                  className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-start gap-3 hover:border-green-200 transition-colors"
-                >
-                  <span
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0"
-                    style={{ background: `${theme.color}15`, color: theme.color }}
-                  >
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <p className="text-sm text-gray-700 leading-relaxed">{k}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ── 3. Galeri ── */}
-        <section>
-          <div className="flex items-center gap-2.5 mb-3">
-            <ImageIcon size={20} className="text-green-700" />
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900">Galeri Kegiatan</h2>
-          </div>
-          {galeri.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-6 text-sm text-gray-500 text-center">
-              Foto galeri belum diunggah.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-              {galeri.map((src, i) => (
-                <div
-                  key={i}
-                  className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-gray-100 bg-white shadow-sm"
-                >
-                  <GalleryTile
-                    src={src}
-                    alt={`${lembaga.nama} — dokumentasi ${i + 1}`}
-                    singkatan={singkatan || 'AF'}
-                    color={theme.color}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ── 4. Informasi Pendaftaran ── */}
-        <section>
-          <div className="flex items-center gap-2.5 mb-3">
-            <ClipboardList size={20} className="text-green-700" />
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900">Informasi Pendaftaran</h2>
-          </div>
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-7">
-            {infoDaftar.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                Informasi pendaftaran belum diisi. Silakan hubungi sekretariat pesantren.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {infoDaftar.map((info, i) => (
-                  <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
-                    <CheckCircle2 size={16} className="text-green-600 flex-shrink-0 mt-0.5" />
-                    <span className="leading-relaxed">{info}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-6 pt-6 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
-              <Link
-                href="/psmb"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-green-700 hover:bg-green-800 text-white text-sm font-bold transition-colors"
-              >
-                Daftar Sekarang <ArrowRight size={16} />
-              </Link>
-              {WHATSAPP_ADMIN && (
-                <a
-                  href={getWhatsAppUrl(
-                    WHATSAPP_ADMIN,
-                    `Assalamu'alaikum, saya ingin bertanya tentang pendaftaran ${lembaga.nama}.`,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-green-200 bg-green-50 hover:bg-green-100 text-green-800 text-sm font-bold transition-colors"
-                >
-                  <Phone size={16} /> Tanya via WhatsApp
-                </a>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Navigasi lembaga lain ── */}
-        {lainnya.length > 1 && (
-          <section>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3">
-              Lembaga Lainnya
-            </h2>
-            <div className="flex flex-wrap gap-2.5">
-              {lainnya
-                .filter((l) => toSlug(l.nama, l.singkatan) !== slug.toLowerCase())
-                .map((l) => {
-                  const t = getLembagaTheme(l.singkatan);
-                  return (
-                    <Link
-                      key={String(l.id)}
-                      href={`/lembaga/${toSlug(l.nama, l.singkatan)}`}
-                      className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:border-green-300 hover:shadow-sm text-sm font-semibold text-gray-700 transition-all"
-                    >
-                      <t.icon size={15} style={{ color: t.color }} />
-                      {l.singkatan ? l.singkatan.toUpperCase() : l.nama}
-                      <ChevronRight size={14} className="text-gray-300 group-hover:text-green-600 transition-colors" />
-                    </Link>
-                  );
-                })}
-            </div>
-          </section>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -72,9 +72,9 @@ export default function TanyaJawabPage() {
   );
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
@@ -84,12 +84,12 @@ export default function TanyaJawabPage() {
             <span className="text-white font-medium">Tanya Jawab Syariah</span>
           </nav>
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-3 py-1 bg-yellow-400/20 text-yellow-300 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <MessageSquareQuote size={13} />
               Konsultasi Fiqih & Pesantren
             </span>
           </div>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 tracking-tight">
             Tanya Jawab Keislaman
           </h1>
           <p className="text-white/80 max-w-2xl text-base sm:text-lg">
@@ -114,7 +114,7 @@ export default function TanyaJawabPage() {
 
           <button
             onClick={openAskModal}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-gray-900 font-bold text-sm shadow-md transition-all hover:scale-105 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#169645] hover:bg-[#0A2E1C] text-white font-bold text-sm shadow-md transition-all hover:scale-105 flex items-center justify-center gap-2"
           >
             <Plus size={16} /> Ajukan Pertanyaan
           </button>
@@ -141,7 +141,7 @@ export default function TanyaJawabPage() {
               >
                 {/* Question Header */}
                 <div className="flex items-start gap-4 mb-4">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center font-bold text-base flex-shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-[#EBF3EE] text-[#0A2E1C] border border-[#D5E3DA] flex items-center justify-center font-bold text-base flex-shrink-0">
                     <HelpCircle size={20} />
                   </div>
                   <div className="flex-1">
@@ -152,7 +152,7 @@ export default function TanyaJawabPage() {
                         {item.created_at ? new Date(item.created_at).toLocaleDateString('id-ID') : 'Pertanyaan Santri/Umum'}
                       </span>
                     </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-gray-900 leading-snug" style={{ fontFamily: 'var(--font-playfair)' }}>
+                    <h3 className="text-lg sm:text-xl font-bold text-gray-900 leading-snug">
                       &ldquo;{item.pertanyaan}&rdquo;
                     </h3>
                   </div>
@@ -211,7 +211,7 @@ export default function TanyaJawabPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative border border-gray-100">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+              <h2 className="text-xl font-bold text-gray-900">
                 Ajukan Pertanyaan Syariah
               </h2>
               <button

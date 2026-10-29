@@ -1,21 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ChevronRight, Image as ImageIcon, Play, Search, Filter, X, ExternalLink } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { ChevronRight, Image as ImageIcon, Play, Search, X, ExternalLink, Calendar, Tag, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { fetchGaleri, GaleriItem } from '@/lib/api';
+import { fetchGaleri, GaleriItem, getMediaUrl } from '@/lib/api';
 
-const CATEGORIES = ['Semua', 'Kegiatan', 'Wisuda', 'Akademik', 'Fasilitas', 'Kajian', 'Sosial', 'Perlombaan'];
+const DEFAULT_CATEGORIES = ['Semua', 'Kegiatan', 'Wisuda', 'Akademik', 'Fasilitas', 'Kajian', 'Prestasi', 'Sosial', 'PSMB'];
 const TYPES = ['Semua', 'Foto', 'Video'];
 
-const FALLBACK_GALLERY = [
-  { id: 1, judul: 'Haflah Akhirussanah 2025', tipe: 'foto', kategori: 'Wisuda', color: '#169645', url: '' },
-  { id: 2, judul: 'Khataman Al-Qur\'an Santri Tahfizh', tipe: 'foto', kategori: 'Akademik', color: '#0D5C2B', url: '' },
-  { id: 3, judul: 'Lomba Cerdas Cermat Kitab Kuning', tipe: 'foto', kategori: 'Perlombaan', color: '#F4B41A', url: '' },
-  { id: 4, judul: 'Peringatan Maulid Nabi Muhammad SAW', tipe: 'video', kategori: 'Keagamaan', color: '#169645', url: 'https://youtube.com' },
-  { id: 5, judul: 'Gotong Royong Bersih Pesantren', tipe: 'foto', kategori: 'Sosial', color: '#0D5C2B', url: '' },
-  { id: 6, judul: 'Ujian Akhir Semester Diniyah & MA', tipe: 'foto', kategori: 'Akademik', color: '#F4B41A', url: '' },
-];
+function getYouTubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
+  return match ? `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1` : null;
+}
 
 export default function GaleriPage() {
   const [galleryList, setGalleryList] = useState<GaleriItem[]>([]);
@@ -26,91 +23,123 @@ export default function GaleriPage() {
   const [activeModal, setActiveModal] = useState<GaleriItem | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    fetchGaleri()
+    fetchGaleri({ limit: 100 })
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
           setGalleryList(data);
         } else {
-          setGalleryList(FALLBACK_GALLERY as unknown as GaleriItem[]);
+          setGalleryList([]);
         }
       })
-      .catch(() => setGalleryList(FALLBACK_GALLERY as unknown as GaleriItem[]))
+      .catch(() => setGalleryList([]))
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = galleryList.filter((g) => {
-    const matchCat = category === 'Semua' || g.kategori.toLowerCase() === category.toLowerCase();
-    const matchType = type === 'Semua' || (g.tipe || 'foto').toLowerCase() === type.toLowerCase();
-    const matchSearch =
-      g.judul.toLowerCase().includes(search.toLowerCase()) ||
-      (g.deskripsi && g.deskripsi.toLowerCase().includes(search.toLowerCase()));
-    return matchCat && matchType && matchSearch;
-  });
+  // Tutup modal dengan tombol Escape
+  useEffect(() => {
+    if (!activeModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveModal(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeModal]);
+
+  // Kategori dinamis mengikuti data yang ada di database
+  const categories = useMemo(() => {
+    const fromData = Array.from(new Set(galleryList.map((g) => g.kategori).filter(Boolean)));
+    const merged = ['Semua', ...Array.from(new Set([...fromData, ...DEFAULT_CATEGORIES.slice(1)]))];
+    return merged;
+  }, [galleryList]);
+
+  const filtered = useMemo(() => {
+    return galleryList.filter((g) => {
+      const matchCat = category === 'Semua' || (g.kategori || '').toLowerCase() === category.toLowerCase();
+      const matchType = type === 'Semua' || (g.tipe || 'foto').toLowerCase() === type.toLowerCase();
+      const matchSearch =
+        g.judul.toLowerCase().includes(search.toLowerCase()) ||
+        (g.deskripsi && g.deskripsi.toLowerCase().includes(search.toLowerCase()));
+      return matchCat && matchType && matchSearch;
+    });
+  }, [galleryList, category, type, search]);
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
-            <Link href="/" className="hover:text-white">Beranda</Link>
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-14 sm:py-18 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <nav className="flex items-center gap-2 text-white/60 text-xs sm:text-sm mb-4">
+            <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
             <ChevronRight size={14} />
-            <Link href="/informasi" className="hover:text-white">Informasi</Link>
+            <span className="text-white/60">Informasi</span>
             <ChevronRight size={14} />
-            <span className="text-white font-medium">Galeri Kegiatan</span>
+            <span className="text-white font-medium">Galeri Dokumentasi</span>
           </nav>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-2" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 tracking-tight">
             Galeri Dokumentasi Pesantren
           </h1>
-          <p className="text-white/70 max-w-2xl">
-            Arsip dokumentasi foto dan video beragam kegiatan santri, kajian kitab, upacara, dan fasilitas di PP Al-Fatich.
+          <p className="text-white/80 max-w-2xl text-sm sm:text-base leading-relaxed">
+            Arsip dokumentasi foto dan video beragam kegiatan santri, khataman Al-Qur&apos;an, kajian kitab turats, upacara kelulusan, dan sarana fasilitas di Pondok Pesantren Salafi Al-Fatich Surabaya.
           </p>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {/* ── Filters Bar ── */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-8 flex flex-col sm:flex-row gap-4 justify-between items-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+        {/* ── Search & Type Controls ── */}
+        <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 flex flex-col md:flex-row gap-4 justify-between items-center">
           <div className="relative flex-1 w-full">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
+              type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari arsip galeri foto/video..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100 transition-all"
+              placeholder="Cari dokumentasi kegiatan, wisuda, kajian..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#169645] focus:ring-2 focus:ring-[#169645]/15 transition-all"
             />
-          </div>
-          <div className="flex gap-2 flex-wrap w-full sm:w-auto">
-            {TYPES.map((t) => (
+            {search && (
               <button
-                key={t}
-                onClick={() => setType(t)}
-                className="px-4 py-2 rounded-xl text-xs font-bold transition-all"
-                style={
-                  type === t
-                    ? { background: '#0D5C2B', color: '#fff' }
-                    : { background: '#f3f4f6', color: '#374151' }
-                }
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
               >
-                {t}
+                Hapus
               </button>
-            ))}
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider hidden sm:inline">Tipe:</span>
+            <div className="flex gap-1.5 p-1 bg-[#F4F8F5] border border-[#D5E3DA] rounded-2xl w-full sm:w-auto">
+              {TYPES.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setType(t)}
+                  className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    type === t
+                      ? 'bg-[#169645] text-white shadow-xs'
+                      : 'text-[#52665A] hover:text-[#0A2E1C] hover:bg-white/80'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* ── Category Pills ── */}
-        <div className="flex gap-2 flex-wrap mb-8">
-          {CATEGORIES.map((c) => (
+        {/* ── Category Filter Pills ── */}
+        <div className="flex gap-2 flex-wrap items-center">
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider mr-1">Kategori:</span>
+          {categories.map((c) => (
             <button
               key={c}
               onClick={() => setCategory(c)}
-              className="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all"
-              style={
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                 category === c
-                  ? { background: '#F4B41A', color: '#1A1A1A', fontWeight: 'bold' }
-                  : { background: '#fff', color: '#374151', border: '1px solid #e5e7eb' }
-              }
+                  ? 'bg-[#0A2E1C] text-white shadow-xs'
+                  : 'bg-white text-[#52665A] border border-gray-200 hover:border-[#169645] hover:text-[#169645]'
+              }`}
             >
               {c}
             </button>
@@ -119,97 +148,149 @@ export default function GaleriPage() {
 
         {/* ── Gallery Grid ── */}
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 pt-2">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="rounded-2xl bg-gray-200 h-48 animate-pulse" />
+              <div key={i} className="rounded-2xl bg-white border border-gray-100 p-2 space-y-2 animate-pulse">
+                <div className="h-44 bg-gray-200 rounded-xl" />
+                <div className="h-4 bg-gray-200 rounded w-1/3" />
+                <div className="h-4 bg-gray-200 rounded w-3/4" />
+              </div>
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20 text-gray-400 bg-white rounded-3xl border border-gray-100">
-            Tidak ada item galeri yang sesuai dengan filter pencarian Anda.
+          <div className="text-center py-20 bg-white rounded-3xl border border-dashed border-gray-200 p-8">
+            <ImageIcon size={48} className="mx-auto text-gray-300 mb-3" />
+            <h3 className="text-base font-bold text-gray-800">Tidak ada dokumentasi ditemukan</h3>
+            <p className="text-xs text-gray-500 max-w-md mx-auto mt-1">
+              Tidak ada arsip foto/video yang cocok dengan kata kunci &ldquo;{search}&rdquo; atau filter yang dipilih.
+            </p>
+            {(search || category !== 'Semua' || type !== 'Semua') && (
+              <button
+                onClick={() => {
+                  setSearch('');
+                  setCategory('Semua');
+                  setType('Semua');
+                }}
+                className="mt-4 px-4 py-2 rounded-xl bg-[#EBF3EE] text-[#0A2E1C] text-xs font-bold hover:bg-[#DDEAE1] transition-colors inline-flex items-center gap-1.5"
+              >
+                <RefreshCw size={12} /> Reset Semua Filter
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {filtered.map((item, i) => (
-              <div
-                key={item.id}
-                onClick={() => setActiveModal(item)}
-                className="group relative rounded-2xl overflow-hidden cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-end"
-                style={{
-                  aspectRatio: '4/3',
-                  background: 'linear-gradient(135deg, #169645, #0D5C2B)',
-                }}
-              >
-                {item.thumbnail || (item.url && item.tipe !== 'video') ? (
-                  <img
-                    src={item.thumbnail || item.url}
-                    alt={item.judul}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : null}
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-                <div className="absolute inset-0 flex items-center justify-center opacity-30 group-hover:opacity-75 transition-opacity pointer-events-none">
-                  {item.tipe === 'video' ? (
-                    <div className="w-12 h-12 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg">
-                      <Play size={24} className="fill-white translate-x-0.5" />
-                    </div>
+            {filtered.map((item) => {
+              const displayImg = getMediaUrl(item.thumbnail || item.url);
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setActiveModal(item)}
+                  className="group relative rounded-2xl overflow-hidden cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-end border border-gray-100 bg-[#0A2E1C]"
+                  style={{ aspectRatio: '4/3' }}
+                >
+                  {displayImg ? (
+                    <img
+                      src={displayImg}
+                      alt={item.judul}
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   ) : (
-                    <ImageIcon size={36} className="text-white" />
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#0A2E1C] text-white/30">
+                      <ImageIcon size={40} />
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent group-hover:from-black/90 transition-colors" />
+
+                  {/* Icon Indicator */}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-30 group-hover:opacity-80 transition-opacity pointer-events-none">
+                    {item.tipe === 'video' ? (
+                      <div className="w-11 h-11 rounded-full bg-[#169645] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <Play size={20} className="fill-white translate-x-0.5" />
+                      </div>
+                    ) : (
+                      <ImageIcon size={36} className="text-white" />
+                    )}
+                  </div>
+
+                  {/* Details Overlay */}
+                  <div className="relative z-10 p-3 sm:p-4">
+                    <span className="text-[10px] sm:text-xs font-bold text-[#22B056] uppercase tracking-wider">
+                      {item.kategori}
+                    </span>
+                    <p className="text-white font-bold text-xs sm:text-sm mt-0.5 line-clamp-2 leading-tight">
+                      {item.judul}
+                    </p>
+                  </div>
+
+                  {/* Video Badge */}
+                  {item.tipe === 'video' && (
+                    <div className="absolute top-2.5 right-2.5 bg-[#0A2E1C]/80 backdrop-blur-xs text-[#EBF3EE] text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 border border-white/20 shadow-md">
+                      <Play size={9} className="fill-[#169645] text-[#169645]" /> VIDEO
+                    </div>
                   )}
                 </div>
-
-                <div className="relative z-10 p-3 sm:p-4">
-                  <span className="text-[10px] sm:text-xs font-bold text-yellow-300 uppercase tracking-wider">
-                    {item.kategori}
-                  </span>
-                  <p className="text-white font-bold text-xs sm:text-sm mt-0.5 line-clamp-2 leading-tight">
-                    {item.judul}
-                  </p>
-                </div>
-
-                {item.tipe === 'video' && (
-                  <div className="absolute top-2.5 right-2.5 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow">
-                    <Play size={10} className="fill-white" /> VIDEO
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* ── Modal Lightbox ── */}
+      {/* ── Modal Lightbox Preview ── */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setActiveModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl relative border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               onClick={() => setActiveModal(null)}
-              className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors"
+              aria-label="Tutup"
+              className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors"
             >
               <X size={18} />
             </button>
 
+            {/* Media Display Area */}
             <div className="w-full bg-black aspect-video flex items-center justify-center relative overflow-hidden">
               {activeModal.tipe === 'video' ? (
-                <div className="text-center p-6 space-y-3">
-                  <Play size={48} className="mx-auto text-yellow-400" />
-                  <p className="text-white font-medium text-sm">Pratinjau Video Kegiatan</p>
-                  {activeModal.url && (
-                    <a
-                      href={activeModal.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 text-white rounded-full text-xs font-bold shadow hover:bg-red-700 transition-colors"
-                    >
-                      Buka Tautan Video <ExternalLink size={13} />
-                    </a>
-                  )}
-                </div>
+                (() => {
+                  const embed = getYouTubeEmbedUrl(activeModal.url);
+                  if (embed) {
+                    return (
+                      <iframe
+                        src={embed}
+                        title={activeModal.judul}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full h-full border-0"
+                      />
+                    );
+                  }
+                  return (
+                    <div className="text-center p-6 space-y-3">
+                      <Play size={48} className="mx-auto text-[#169645]" />
+                      <p className="text-white font-medium text-sm">Pratinjau Video Kegiatan</p>
+                      {activeModal.url && (
+                        <a
+                          href={activeModal.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#169645] text-white rounded-full text-xs font-bold shadow hover:bg-[#0A2E1C] transition-colors"
+                        >
+                          Tonton di YouTube <ExternalLink size={14} />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })()
               ) : activeModal.url || activeModal.thumbnail ? (
                 <img
-                  src={activeModal.url || activeModal.thumbnail}
+                  src={getMediaUrl(activeModal.url || activeModal.thumbnail)}
                   alt={activeModal.judul}
                   className="w-full h-full object-contain"
                 />
@@ -218,18 +299,30 @@ export default function GaleriPage() {
               )}
             </div>
 
-            <div className="p-6">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-bold text-green-700 bg-green-50 px-2.5 py-0.5 rounded-full uppercase">
-                  {activeModal.kategori}
+            {/* Description & Metadata */}
+            <div className="p-6 sm:p-7">
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                <span className="text-xs font-bold text-[#0A2E1C] bg-[#EBF3EE] border border-[#D5E3DA] px-2.5 py-0.5 rounded-full uppercase flex items-center gap-1">
+                  <Tag size={11} /> {activeModal.kategori}
                 </span>
-                <span className="text-xs text-gray-400">
-                  {activeModal.tanggal ? new Date(activeModal.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}
-                </span>
+                {activeModal.tanggal && (
+                  <span className="text-xs text-[#52665A] flex items-center gap-1">
+                    <Calendar size={12} />
+                    {new Date(activeModal.tanggal).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                )}
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">{activeModal.judul}</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2 tracking-tight">
+                {activeModal.judul}
+              </h3>
               {activeModal.deskripsi && (
-                <p className="text-sm text-gray-600 leading-relaxed">{activeModal.deskripsi}</p>
+                <p className="text-sm text-[#52665A] leading-relaxed">
+                  {activeModal.deskripsi}
+                </p>
               )}
             </div>
           </div>

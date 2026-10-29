@@ -41,11 +41,11 @@ export function HeroSection() {
 
         {/* Judul */}
         <h1
-          className="text-white font-bold uppercase tracking-wide mb-6"
+          className="text-white font-extrabold uppercase tracking-tight mb-6"
           style={{
-            fontFamily: 'var(--font-playfair)',
-            fontSize: 'clamp(1.5rem, 4vw, 3rem)',
-            lineHeight: 1.2,
+            fontFamily: 'var(--font-inter)',
+            fontSize: 'clamp(1.75rem, 4.5vw, 3.25rem)',
+            lineHeight: 1.15,
           }}
         >
           Pondok Pesantren Al-Fatich

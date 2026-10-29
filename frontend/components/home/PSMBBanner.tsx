@@ -32,33 +32,30 @@ export function PSMBBanner() {
       {/* Background */}
       <div
         className="absolute inset-0"
-        style={{ background: 'linear-gradient(135deg, #0D5C2B 0%, #169645 60%, #1a7a4a 100%)' }}
+        style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #0E3E26 60%, #169645 100%)' }}
       />
-      <div className="absolute inset-0 hero-pattern opacity-50" />
+      <div className="absolute inset-0 hero-pattern opacity-40" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           {/* Left: Info */}
           <div>
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-yellow-400/30 mb-6"
-              style={{ background: 'rgba(244,180,26,0.12)' }}
-            >
-              <GraduationCap size={16} className="text-yellow-400" />
-              <span className="text-yellow-300 text-sm font-bold">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/20 bg-white/10 mb-6">
+              <GraduationCap size={16} className="text-[#22B056]" />
+              <span className="text-white text-sm font-bold">
                 {expired ? `PSMB ${PSMB_PERIOD} Ditutup` : `PSMB ${PSMB_PERIOD} Dibuka!`}
               </span>
             </div>
 
             <h2
-              className="text-white mb-4"
-              style={{ fontFamily: 'var(--font-playfair)', fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', lineHeight: 1.2 }}
+              className="text-white font-extrabold tracking-tight mb-4"
+              style={{ fontFamily: 'var(--font-inter)', fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', lineHeight: 1.15 }}
             >
               Penerimaan Santri
               <br />
-              <span style={{ color: '#F4B41A' }}>Murid Baru</span>
+              <span className="text-[#22B056]">Murid Baru</span>
             </h2>
-            <p className="text-white/70 text-lg mb-6 leading-relaxed">
+            <p className="text-[#C4D9CD] text-lg mb-6 leading-relaxed">
               Daftarkan putra-putri Anda ke Pondok Pesantren Al-Fatich dan wujudkan generasi yang
               Qur&apos;ani, berakhlaqul karimah, dan berwawasan luas.
             </p>
@@ -67,14 +64,14 @@ export function PSMBBanner() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-8">
               {REQUIREMENTS.map((req) => (
                 <div key={req} className="flex items-start gap-2">
-                  <CheckCircle2 size={15} className="text-yellow-400 flex-shrink-0 mt-0.5" />
-                  <span className="text-white/70 text-sm">{req}</span>
+                  <CheckCircle2 size={15} className="text-[#22B056] flex-shrink-0 mt-0.5" />
+                  <span className="text-[#C4D9CD] text-sm">{req}</span>
                 </div>
               ))}
             </div>
 
             <div className="flex flex-wrap gap-4">
-              <Link href="/psmb" id="cta-psmb-banner" className="btn-primary text-base">
+              <Link href="/psmb" id="cta-psmb-banner" className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-base font-bold text-[#0A2E1C] bg-[#EBF3EE] hover:bg-white shadow-lg transition-transform hover:scale-105">
                 <GraduationCap size={18} />
                 {expired ? 'Lihat Informasi PSMB' : 'Daftar Sekarang'}
               </Link>
@@ -90,10 +87,10 @@ export function PSMBBanner() {
           {/* Right: Countdown */}
           <div className="glass-card p-8 rounded-3xl text-center">
             <div className="flex items-center justify-center gap-2 mb-2">
-              <Clock size={18} className="text-yellow-400" />
+              <Clock size={18} className="text-[#22B056]" />
               <p className="text-white/70 text-sm font-medium">Batas Pendaftaran</p>
             </div>
-            <p className="text-yellow-300 font-bold text-lg mb-6">{PSMB_DEADLINE_LABEL}</p>
+            <p className="text-[#EBF3EE] font-bold text-lg mb-6">{PSMB_DEADLINE_LABEL}</p>
 
             {/* Countdown boxes */}
             <div className="grid grid-cols-4 gap-3 mb-8">

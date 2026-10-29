@@ -90,8 +90,8 @@ export const createAgenda = asyncHandler(async (req: Request, res: Response) => 
     }
 
     const [result] = await pool.query<ResultSetHeader>(
-        `INSERT INTO agenda (judul, deskripsi, tanggal_mulai, tanggal_selesai, lokasi, kategori, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO agenda (judul, deskripsi, tanggal_mulai, tanggal_selesai, lokasi, kategori, status, gambar_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
             judul,
             text(body.deskripsi, 5000),
@@ -100,6 +100,7 @@ export const createAgenda = asyncHandler(async (req: Request, res: Response) => 
             text(body.lokasi, 200),
             text(body.kategori, 50) || 'Umum',
             status,
+            text(body.gambar_url, 500) || null,
         ],
     );
 
@@ -118,7 +119,7 @@ export const updateAgenda = asyncHandler(async (req: Request, res: Response) => 
     const fields: string[] = [];
     const params: (string | number | null)[] = [];
 
-    const textFields: Record<string, number> = { judul: 200, deskripsi: 5000, lokasi: 200, kategori: 50 };
+    const textFields: Record<string, number> = { judul: 200, deskripsi: 5000, lokasi: 200, kategori: 50, gambar_url: 500 };
     for (const [name, max] of Object.entries(textFields)) {
         if (body[name] === undefined) continue;
         const value = text(body[name], max);

@@ -11,16 +11,16 @@ export default function TourPage() {
   const [selected, setSelected] = useState<Hotspot | null>(null);
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* Hero */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white">Beranda</Link>
-            <ChevronRight size={14} /><Link href="/informasi" className="hover:text-white">Informasi</Link>
+            <ChevronRight size={14} /><span className="text-white/60">Informasi</span>
             <ChevronRight size={14} /><span className="text-white font-medium">Tour Pesantren</span>
           </nav>
-          <h1 className="text-white text-4xl font-bold mb-2" style={{ fontFamily: 'var(--font-playfair)' }}>Tour Virtual Pesantren</h1>
+          <h1 className="text-white text-4xl font-bold mb-2 tracking-tight">Tour Virtual Pesantren</h1>
           <p className="text-white/70">Jelajahi berbagai sudut Pondok Pesantren Al-Fatich secara interaktif.</p>
         </div>
       </div>
@@ -51,8 +51,8 @@ export default function TourPage() {
 
                 {/* Building blocks */}
                 <div className="absolute" style={{ top: '25%', left: '42%', width: '15%', height: '12%', background: '#fff', borderRadius: '4px', border: '2px solid #169645', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>🕌</div>
-                <div className="absolute" style={{ top: '50%', left: '20%', width: '12%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #0D5C2B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏠</div>
-                <div className="absolute" style={{ top: '50%', left: '66%', width: '12%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #0D5C2B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏠</div>
+                <div className="absolute" style={{ top: '50%', left: '20%', width: '12%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #0A2E1C', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏠</div>
+                <div className="absolute" style={{ top: '50%', left: '66%', width: '12%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #0A2E1C', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏠</div>
                 <div className="absolute" style={{ top: '40%', left: '52%', width: '14%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #169645', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏫</div>
                 <div className="absolute" style={{ top: '65%', left: '37%', width: '11%', height: '9%', background: '#fff', borderRadius: '4px', border: '2px solid #F4B41A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px' }}>🍽️</div>
                 <div className="absolute" style={{ top: '20%', left: '57%', width: '12%', height: '10%', background: '#fff', borderRadius: '4px', border: '2px solid #169645', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>🏛️</div>
@@ -83,7 +83,7 @@ export default function TourPage() {
                 {CAMPUS_HOTSPOTS.map(s => (
                   <button key={s.id} onClick={() => setSelected(s)}
                     className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-green-700 transition-colors">
-                    <span className="w-2 h-2 rounded-full bg-yellow-400 flex-shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-[#169645] flex-shrink-0" />
                     {s.label}
                   </button>
                 ))}

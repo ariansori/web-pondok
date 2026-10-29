@@ -18,7 +18,6 @@ export const NAV_LINKS = [
   {
     label: 'Profil',
     children: [
-      { label: 'Profil', href: '/profil' },
       { label: 'Sejarah Singkat', href: '/profil/sejarah' },
       { label: 'Biografi Pendiri', href: '/profil/pendiri' },
       { label: 'Filosofi Lambang', href: '/profil/filosofi' },

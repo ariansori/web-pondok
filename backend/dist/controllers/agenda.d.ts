@@ -4,8 +4,8 @@ export interface AgendaRow extends RowDataPacket {
     id: number;
     judul: string;
     deskripsi: string;
-    tanggal_mulai: Date;
-    tanggal_selesai: Date | null;
+    tanggal_mulai: string;
+    tanggal_selesai: string | null;
     lokasi: string | null;
     kategori: string | null;
     status: 'upcoming' | 'ongoing' | 'done';

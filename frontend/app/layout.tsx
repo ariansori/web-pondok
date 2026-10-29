@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Playfair_Display, Amiri } from "next/font/google";
+import { Plus_Jakarta_Sans, Inter, Amiri } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 
@@ -10,10 +10,10 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const playfairDisplay = Playfair_Display({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  variable: "--font-playfair",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -60,9 +60,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={`${plusJakartaSans.variable} ${playfairDisplay.variable} ${amiri.variable}`}>
-      <body className={plusJakartaSans.className}>
-        <Toaster position="top-right" toastOptions={{ style: { background: "#1A1A1A", color: "#fff", borderRadius: "12px", fontSize: "14px" } }} />
+    <html lang="id" className={`${plusJakartaSans.variable} ${inter.variable} ${amiri.variable}`}>
+      <body className={`${inter.className} font-sans`}>
+        <Toaster position="top-right" toastOptions={{ style: { background: "#0F1713", color: "#fff", borderRadius: "12px", fontSize: "14px" } }} />
         {children}
       </body>
     </html>

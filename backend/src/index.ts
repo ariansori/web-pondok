@@ -20,6 +20,9 @@ import statsRoutes from './routes/stats';
 import authRoutes from './routes/auth';
 import usersRoutes from './routes/users';
 import adminStatsRoutes from './routes/adminStats';
+import uploadRoutes from './routes/upload';
+import penulisRoutes from './routes/penulis';
+import pendiriRoutes from './routes/pendiri';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -54,6 +57,7 @@ app.get('/health', (_req, res) => {
 
 // ── API Routes ──
 app.use('/api/auth', authRoutes);
+app.use('/api/upload', uploadRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/admin/stats', adminStatsRoutes);
 app.use('/api/profil', profilRoutes);
@@ -62,6 +66,8 @@ app.use('/api/agenda', agendaRoutes);
 app.use('/api/maklumat', maklumatRoutes);
 app.use('/api/galeri', galeriRoutes);
 app.use('/api/artikel', artikelRoutes);
+app.use('/api/penulis', penulisRoutes);
+app.use('/api/pendiri', pendiriRoutes);
 app.use('/api/forum', forumRoutes);
 app.use('/api/psmb', psmbRoutes);
 app.use('/api/stats', statsRoutes);

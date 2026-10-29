@@ -29,6 +29,19 @@ api.interceptors.request.use((config) => {
 export const getErrorMessage = (err: unknown, fallback = 'Terjadi kesalahan'): string =>
   axios.isAxiosError(err) ? (err.response?.data?.message as string | undefined) ?? fallback : fallback;
 
+/** Resolusi URL media/gambar: uploads backend dihubungkan ke backend origin */
+export function getMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  if (url.startsWith('/uploads/')) {
+    const backendOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5500/api').replace(/\/api\/?$/, '');
+    return `${backendOrigin}${url}`;
+  }
+  return url;
+}
+
 // ── Types ──
 
 /** Bentuk response sukses dari backend: { success, message?, data } */
@@ -58,6 +71,7 @@ export interface AgendaItem {
   lokasi?: string | null;
   kategori?: string | null;
   status: 'upcoming' | 'ongoing' | 'done';
+  gambar_url?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -68,7 +82,32 @@ export interface MaklumatItem {
   konten: string;
   kategori: 'pengumuman' | 'maklumat' | 'berita';
   penting: boolean | number;
+  file_url?: string | null;
   published_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/** Format jam publish WIB, misal '14:30 WIB' */
+export function formatTimeWIB(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes} WIB`;
+  } catch {
+    return '';
+  }
+}
+
+export interface PenulisItem {
+  id: number;
+  nama: string;
+  peran?: string;
+  bio?: string;
+  foto_url?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -80,6 +119,11 @@ export interface ArtikelItem {
   konten: string;
   ringkasan: string;
   penulis: string;
+  penulis_id?: number | null;
+  penulis_nama?: string;
+  penulis_peran?: string;
+  penulis_bio?: string;
+  penulis_foto?: string;
   kategori: string;
   tags?: string;
   thumbnail?: string;
@@ -183,6 +227,25 @@ export interface LembagaItem {
   icon?: string;
   sort_order?: number;
   aktif?: boolean | number;
+}
+
+export interface PendiriItem {
+  id: number;
+  nama: string;
+  gelar?: string | null;
+  jabatan?: string | null;
+  periode?: string | null;
+  tempat_tanggal_lahir?: string | null;
+  foto_url?: string | null;
+  bio_singkat?: string | null;
+  riwayat_pendidikan?: string | null;
+  perjuangan?: string | null;
+  visi_misi?: string | null;
+  kutipan?: string | null;
+  sort_order?: number;
+  aktif?: boolean | number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 /**
@@ -360,11 +423,28 @@ export async function deleteArtikel(id: number | string) {
   return res.data;
 }
 
+// ── Penulis APIs ──
+
+export async function fetchPenulis(): Promise<PenulisItem[]> {
+  const res = await api.get('/penulis');
+  return res.data?.data || [];
+}
+
+export async function createPenulis(data: Partial<PenulisItem>): Promise<PenulisItem> {
+  const res = await api.post('/penulis', data);
+  return res.data?.data;
+}
+
 // ── Galeri APIs ──
 
 export async function fetchGaleri(params?: { tipe?: string; kategori?: string; limit?: number }): Promise<GaleriItem[]> {
   const res = await api.get('/galeri', { params });
   return res.data?.data || [];
+}
+
+export async function fetchGaleriById(id: number | string): Promise<GaleriItem> {
+  const res = await api.get(`/galeri/${id}`);
+  return res.data?.data;
 }
 
 export async function createGaleri(data: Partial<GaleriItem>) {
@@ -486,14 +566,33 @@ export async function updateProfil(data: DynamicRecord) {
   return res.data;
 }
 
-export async function fetchSejarah(): Promise<DynamicRecord[]> {
-  const res = await api.get('/profil/sejarah');
+export interface FilosofiItem {
+  id: number;
+  simbol: string;
+  makna: string;
+  icon?: string | null;
+  gambar?: string | null;
+  sort_order?: number;
+}
+
+export async function fetchFilosofi(): Promise<FilosofiItem[]> {
+  const res = await api.get('/profil/filosofi');
   return res.data?.data || [];
 }
 
-export async function fetchFilosofi(): Promise<DynamicRecord[]> {
-  const res = await api.get('/profil/filosofi');
-  return res.data?.data || [];
+export async function createFilosofi(data: Partial<FilosofiItem>) {
+  const res = await api.post('/profil/filosofi', data);
+  return res.data;
+}
+
+export async function updateFilosofi(id: number | string, data: Partial<FilosofiItem>) {
+  const res = await api.put(`/profil/filosofi/${id}`, data);
+  return res.data;
+}
+
+export async function deleteFilosofi(id: number | string) {
+  const res = await api.delete(`/profil/filosofi/${id}`);
+  return res.data;
 }
 
 export async function fetchStats(): Promise<StatItem[]> {
@@ -532,8 +631,8 @@ export async function fetchAdminStats(): Promise<AdminStats> {
 
 // ── Lembaga APIs ──
 
-export async function fetchLembaga(params?: { kategori?: string }): Promise<LembagaItem[]> {
-  const res = await api.get('/lembaga', { params });
+export async function fetchLembaga(params?: { kategori?: string; admin?: boolean }): Promise<LembagaItem[]> {
+  const res = await api.get('/lembaga', { params: { ...params, admin: params?.admin ? 'true' : undefined } });
   return res.data?.data || [];
 }
 
@@ -546,6 +645,64 @@ export async function fetchLembagaById(id: number | string): Promise<LembagaItem
 export async function fetchLembagaBySlug(slug: string): Promise<LembagaItem> {
   const res = await api.get(`/lembaga/${encodeURIComponent(slug)}`);
   return res.data?.data;
+}
+
+export async function createLembaga(data: Partial<LembagaItem>) {
+  const res = await api.post('/lembaga', data);
+  return res.data;
+}
+
+export async function updateLembaga(id: number | string, data: Partial<LembagaItem>) {
+  const res = await api.put(`/lembaga/${id}`, data);
+  return res.data;
+}
+
+export async function deleteLembaga(id: number | string) {
+  const res = await api.delete(`/lembaga/${id}`);
+  return res.data;
+}
+
+// ── Upload API ──
+export async function uploadMedia(file: File): Promise<{ url: string; filename: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await api.post('/upload', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return res.data?.data;
+}
+
+// ── Sejarah APIs ──
+
+export interface SejarahItem {
+  id: number;
+  tahun: number;
+  judul: string;
+  deskripsi?: string;
+  sort_order?: number;
+  foto_url?: string;
+}
+
+export async function fetchSejarah(): Promise<SejarahItem[]> {
+  const res = await api.get('/profil/sejarah');
+  return res.data?.data || [];
+}
+
+export async function createSejarah(data: Partial<SejarahItem>) {
+  const res = await api.post('/profil/sejarah', data);
+  return res.data;
+}
+
+export async function updateSejarah(id: number | string, data: Partial<SejarahItem>) {
+  const res = await api.put(`/profil/sejarah/${id}`, data);
+  return res.data;
+}
+
+export async function deleteSejarah(id: number | string) {
+  const res = await api.delete(`/profil/sejarah/${id}`);
+  return res.data;
 }
 
 // ── Users Management APIs ──
@@ -567,5 +724,32 @@ export async function updateUser(id: number | string, data: UserInput) {
 
 export async function deleteUser(id: number | string) {
   const res = await api.delete(`/users/${id}`);
+  return res.data;
+}
+
+// ── Pendiri APIs ──
+
+export async function fetchPendiri(params?: { admin?: boolean }): Promise<PendiriItem[]> {
+  const res = await api.get('/pendiri', { params });
+  return res.data?.data || [];
+}
+
+export async function fetchPendiriById(id: number | string): Promise<PendiriItem> {
+  const res = await api.get(`/pendiri/${id}`);
+  return res.data?.data;
+}
+
+export async function createPendiri(data: Partial<PendiriItem>) {
+  const res = await api.post('/pendiri', data);
+  return res.data;
+}
+
+export async function updatePendiri(id: number | string, data: Partial<PendiriItem>) {
+  const res = await api.put(`/pendiri/${id}`, data);
+  return res.data;
+}
+
+export async function deletePendiri(id: number | string) {
+  const res = await api.delete(`/pendiri/${id}`);
   return res.data;
 }

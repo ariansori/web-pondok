@@ -1,0 +1,2 @@
+# Pastikan shell script selalu menggunakan LF line ending saat checkout di Windows
+*.sh text eol=lf

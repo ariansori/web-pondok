@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS maklumat (
   konten TEXT NOT NULL,
   kategori ENUM('pengumuman', 'maklumat', 'berita') DEFAULT 'pengumuman',
   penting BOOLEAN DEFAULT FALSE,
+  file_url VARCHAR(500) NULL,
   published_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -156,5 +157,6 @@ CREATE TABLE IF NOT EXISTS filosofi_lambang (
   simbol VARCHAR(200) NOT NULL,
   makna TEXT NOT NULL,
   icon VARCHAR(100),
+  gambar VARCHAR(500),
   sort_order INT DEFAULT 0
 );

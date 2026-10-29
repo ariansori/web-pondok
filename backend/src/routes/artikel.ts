@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
@@ -8,25 +9,35 @@ const router = Router();
 router.get('/', asyncHandler(async (req, res) => {
   const { kategori, published, limit = '20', page = '1' } = req.query;
   const offset = (Number(page) - 1) * Number(limit);
-  let query = 'SELECT id, judul, slug, ringkasan, konten, penulis, kategori, thumbnail, tags, published, published_at, view_count, created_at, updated_at FROM artikel WHERE 1=1';
+  let query = `
+    SELECT 
+      a.id, a.judul, a.slug, a.ringkasan, a.konten, a.penulis, a.penulis_id, a.kategori, a.thumbnail, a.tags, a.published, a.published_at, a.view_count, a.created_at, a.updated_at,
+      COALESCE(p.nama, a.penulis) AS penulis_nama,
+      p.peran AS penulis_peran,
+      p.bio AS penulis_bio,
+      p.foto_url AS penulis_foto
+    FROM artikel a
+    LEFT JOIN penulis p ON a.penulis_id = p.id OR a.penulis = p.nama
+    WHERE 1=1
+  `;
   const params: unknown[] = [];
 
   if (published === 'true' || published === '1') {
-    query += ' AND published = TRUE';
+    query += ' AND a.published = TRUE';
   } else if (published === 'false' || published === '0') {
-    query += ' AND published = FALSE';
+    query += ' AND a.published = FALSE';
   } else if (!published || published === 'default') {
     // Default public: published = true
-    query += ' AND published = TRUE';
+    query += ' AND a.published = TRUE';
   }
   // If published === 'all', no published filter applied (for admin view)
 
   if (kategori && kategori !== 'Semua' && kategori !== 'all') {
-    query += ' AND kategori = ?';
+    query += ' AND a.kategori = ?';
     params.push(kategori);
   }
 
-  query += ' ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?';
+  query += ' ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?';
   params.push(Number(limit), offset);
 
   try {
@@ -42,7 +53,19 @@ router.get('/', asyncHandler(async (req, res) => {
 // GET /api/artikel/:slug
 router.get('/:slug', asyncHandler(async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM artikel WHERE slug = ? OR id = ?', [req.params.slug, req.params.slug]);
+    const query = `
+      SELECT 
+        a.*,
+        COALESCE(p.nama, a.penulis) AS penulis_nama,
+        p.peran AS penulis_peran,
+        p.bio AS penulis_bio,
+        p.foto_url AS penulis_foto
+      FROM artikel a
+      LEFT JOIN penulis p ON a.penulis_id = p.id OR a.penulis = p.nama
+      WHERE a.slug = ? OR a.id = ?
+      LIMIT 1
+    `;
+    const [rows] = await pool.query(query, [req.params.slug, req.params.slug]);
     const data = (rows as unknown[])[0];
     if (!data) {
       res.status(404).json({ success: false, message: 'Artikel tidak ditemukan' });
@@ -55,31 +78,43 @@ router.get('/:slug', asyncHandler(async (req, res) => {
   }
 }));
 
-// POST /api/artikel (Create new article)
-router.post('/', asyncHandler(async (req, res) => {
-  const { judul, konten, ringkasan, penulis = 'Dewan Asatidz', kategori = 'Keislaman', tags, thumbnail, published = true } = req.body;
+// POST /api/artikel (Create new article - admin only)
+router.post('/', ...requireAdmin, asyncHandler(async (req, res) => {
+  const {
+    judul,
+    konten,
+    ringkasan,
+    penulis = 'Dewan Asatidz PP Al-Fatich',
+    penulis_id,
+    kategori = 'Keislaman',
+    tags,
+    thumbnail,
+    published = true,
+  } = req.body;
+
   if (!judul || !konten) {
     res.status(400).json({ success: false, message: 'Judul dan konten wajib diisi' });
     return;
   }
   const slug = req.body.slug || judul.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '-' + Date.now().toString().slice(-4);
   const [result] = await pool.query(
-    'INSERT INTO artikel (judul, slug, konten, ringkasan, penulis, kategori, tags, thumbnail, published, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
-    [judul, slug, konten, ringkasan || konten.slice(0, 160), penulis, kategori, tags || '', thumbnail || null, published ? 1 : 0]
+    'INSERT INTO artikel (judul, slug, konten, ringkasan, penulis, penulis_id, kategori, tags, thumbnail, published, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+    [judul, slug, konten, ringkasan || konten.slice(0, 160), penulis, penulis_id || null, kategori, tags || '', thumbnail || null, published ? 1 : 0]
   );
   res.status(201).json({ success: true, message: 'Artikel berhasil diterbitkan', data: { id: (result as any).insertId, slug } });
 }));
 
-// PUT /api/artikel/:id (Update article)
-router.put('/:id', asyncHandler(async (req, res) => {
+// PUT /api/artikel/:id (Update article - admin only)
+router.put('/:id', ...requireAdmin, asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { judul, konten, ringkasan, penulis, kategori, tags, thumbnail, published } = req.body;
+  const { judul, konten, ringkasan, penulis, penulis_id, kategori, tags, thumbnail, published } = req.body;
   let query = 'UPDATE artikel SET updated_at = NOW()';
   const params: any[] = [];
   if (judul !== undefined) { query += ', judul = ?'; params.push(judul); }
   if (konten !== undefined) { query += ', konten = ?'; params.push(konten); }
   if (ringkasan !== undefined) { query += ', ringkasan = ?'; params.push(ringkasan); }
   if (penulis !== undefined) { query += ', penulis = ?'; params.push(penulis); }
+  if (penulis_id !== undefined) { query += ', penulis_id = ?'; params.push(penulis_id || null); }
   if (kategori !== undefined) { query += ', kategori = ?'; params.push(kategori); }
   if (tags !== undefined) { query += ', tags = ?'; params.push(tags); }
   if (thumbnail !== undefined) { query += ', thumbnail = ?'; params.push(thumbnail); }
@@ -90,8 +125,8 @@ router.put('/:id', asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Artikel berhasil diperbarui' });
 }));
 
-// DELETE /api/artikel/:id (Delete article)
-router.delete('/:id', asyncHandler(async (req, res) => {
+// DELETE /api/artikel/:id (Delete article - admin only)
+router.delete('/:id', ...requireAdmin, asyncHandler(async (req, res) => {
   const { id } = req.params;
   await pool.query('DELETE FROM artikel WHERE id = ?', [id]);
   res.json({ success: true, message: 'Artikel berhasil dihapus' });

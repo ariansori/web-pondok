@@ -141,7 +141,7 @@ export default function AdminBahtsuMasailPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-2xl font-bold text-gray-900">
             Bahtsu Masail — Keputusan Musyawarah
           </h1>
           <p className="text-xs text-gray-500 mt-1">
@@ -290,7 +290,7 @@ export default function AdminBahtsuMasailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-playfair)' }}>
+              <h3 className="text-xl font-bold text-gray-900">
                 {editingItem ? 'Edit Keputusan Bahtsu Masail' : 'Tambah Keputusan Baru'}
               </h3>
               <button onClick={() => setModalOpen(false)} className="p-1 rounded-full text-gray-400 hover:bg-gray-100">

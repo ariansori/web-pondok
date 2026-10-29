@@ -15,21 +15,9 @@ import {
   Sparkles,
   Share2
 } from 'lucide-react';
-import { fetchArtikel } from '@/lib/api';
+import { fetchArtikel, getMediaUrl, ArtikelItem } from '@/lib/api';
 
-export type ArtikelItem = {
-  id: number;
-  judul: string;
-  slug: string;
-  konten: string;
-  ringkasan: string;
-  penulis: string;
-  kategori: string;
-  published: boolean;
-  published_at?: string;
-  view_count?: number;
-  tags?: string;
-};
+export type { ArtikelItem };
 
 export const FALLBACK_ARTIKEL: ArtikelItem[] = [
   {
@@ -52,6 +40,7 @@ Dengan metode talaqqi, keaslian pelafalan Al-Qur'an tetap terjaga secara mutawat
     published_at: '2026-08-10T10:00:00Z',
     view_count: 342,
     tags: 'Talaqqi, Tahfidz, Sanad, MAQ',
+    thumbnail: '/uploads/pamflet-psmb.jpg',
   },
   {
     id: 2,
@@ -68,7 +57,8 @@ Jenjang kajian kitab di Al-Fatich mencakup berbagai disiplin ilmu pokok:
 - **Hadits & Tafsir:** Riyadhus Shalihin, Bulughul Maram, dan Tafsir Jalalain.
 
 Dengan menguasai metodologi pembacaan kitab kuning, santri memiliki benteng epistemologis yang kokoh sehingga tidak mudah terombang-ambing oleh pemikiran-pemikiran instan yang dangkal.`,
-    penulis: 'KH. Ali Tamam bin Mu\'abih',
+    penulis: 'KH. Ali Tamam',
+    thumbnail: '/uploads/pamflet-psmb.jpg',
     kategori: 'Keislaman',
     published: true,
     published_at: '2026-07-25T14:30:00Z',
@@ -88,7 +78,8 @@ Di PP Al-Fatich, pembinaan adab senantiasa didahulukan sebelum ilmu. Sebagaimana
 1. **Adab terhadap Guru (Ta'dhimul Ustadz):** Berjalan di belakang kiai, tawadhu' saat menerima pengajaran, dan menjaga keikhlasan niat.
 2. **Adab terhadap Sesama Santri:** Menjunjung tinggi ukhuwah islamiyah, saling tolong-menolong dalam kebaikan, dan menjauhi permusuhan.
 3. **Adab terhadap Waktu dan Ibadah:** Disiplin shalat berjamaah awal waktu, melazimi wirid ba'da shalat, serta bangun di sepertiga malam untuk qiyamul lail.`,
-    penulis: 'Ny. Hj. Nah\'ah binti Mbah H. Sa\'id',
+    penulis: 'Ny. Hj. Maknah (Pengasuh)',
+    thumbnail: '/uploads/pamflet-psmb.jpg',
     kategori: 'Pendidikan',
     published: true,
     published_at: '2026-07-05T09:15:00Z',
@@ -109,6 +100,7 @@ Pondok Pesantren Al-Fatich mendidik para santri untuk senantiasa teguh dalam aqi
     published_at: '2026-06-20T16:00:00Z',
     view_count: 420,
     tags: 'Wasathiyyah, Aswaja, Toleransi, Kebangsaan',
+    thumbnail: '/uploads/pamflet-psmb.jpg',
   },
 ];
 
@@ -157,9 +149,9 @@ export default function ArtikelListPage() {
   const regularList = filtered.length > 1 ? filtered.slice(1) : filtered;
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
@@ -167,12 +159,12 @@ export default function ArtikelListPage() {
             <span className="text-white font-medium">Artikel & Wawasan</span>
           </nav>
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-3 py-1 bg-yellow-400/20 text-yellow-300 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <BookOpen size={13} />
               Literasi Keislaman
             </span>
           </div>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 tracking-tight">
             Artikel & Khazanah Ilmu
           </h1>
           <p className="text-white/80 max-w-2xl text-base sm:text-lg">
@@ -224,7 +216,7 @@ export default function ArtikelListPage() {
               <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
               <div className="max-w-3xl relative z-10 space-y-4">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className="px-3 py-1 bg-yellow-400 text-gray-900 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1">
+                  <span className="px-3 py-1 bg-[#EBF3EE] text-[#0A2E1C] rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1">
                     <TrendingUp size={12} /> Artikel Pilihan
                   </span>
                   <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-semibold backdrop-blur-sm">
@@ -232,7 +224,7 @@ export default function ArtikelListPage() {
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight group-hover:text-yellow-300 transition-colors" style={{ fontFamily: 'var(--font-playfair)' }}>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight group-hover:text-[#22B056] transition-colors tracking-tight">
                   {featured.judul}
                 </h2>
 
@@ -242,7 +234,7 @@ export default function ArtikelListPage() {
 
                 <div className="flex items-center gap-6 pt-4 text-xs text-white/70 border-t border-white/10 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <User size={14} className="text-yellow-400" />
+                    <User size={14} className="text-[#22B056]" />
                     <span className="font-semibold text-white">{featured.penulis}</span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -253,7 +245,7 @@ export default function ArtikelListPage() {
                     <Clock size={14} />
                     <span>5 Menit Baca</span>
                   </div>
-                  <div className="ml-auto inline-flex items-center gap-1 font-bold text-yellow-300 group-hover:translate-x-1 transition-transform">
+                  <div className="ml-auto inline-flex items-center gap-1 font-bold text-[#22B056] group-hover:translate-x-1 transition-transform">
                     <span>Baca Lengkap</span>
                     <ArrowRight size={16} />
                   </div>
@@ -272,13 +264,23 @@ export default function ArtikelListPage() {
               className="group bg-white rounded-3xl p-6 sm:p-7 border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
             >
               <div>
-                {/* Visual Gradient Header */}
+                {/* Visual Thumbnail or Gradient Header */}
                 <div 
                   className="w-full h-36 rounded-2xl mb-5 flex items-center justify-center text-white relative overflow-hidden shadow-inner"
-                  style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }}
+                  style={!item.thumbnail ? { background: 'linear-gradient(135deg, #0A2E1C, #169645)' } : undefined}
                 >
-                  <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
-                  <BookOpen size={36} className="text-white/40 group-hover:scale-110 group-hover:text-yellow-300 transition-all duration-300" />
+                  {item.thumbnail ? (
+                    <img
+                      src={getMediaUrl(item.thumbnail)}
+                      alt={item.judul}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <>
+                      <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
+                      <BookOpen size={36} className="text-white/40 group-hover:scale-110 group-hover:text-[#22B056] transition-all duration-300" />
+                    </>
+                  )}
                   <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/20 backdrop-blur-md text-white">
                     {item.kategori}
                   </span>
@@ -294,7 +296,6 @@ export default function ArtikelListPage() {
 
                 <h3
                   className="text-lg font-bold text-gray-900 group-hover:text-green-700 transition-colors mb-3 line-clamp-2 leading-snug"
-                  style={{ fontFamily: 'var(--font-playfair)' }}
                 >
                   {item.judul}
                 </h3>

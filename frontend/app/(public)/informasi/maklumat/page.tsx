@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Megaphone, Search, ChevronRight, Calendar, Eye, Pin } from 'lucide-react';
-import { fetchMaklumat, MaklumatItem } from '@/lib/api';
+import { Megaphone, Search, ChevronRight, Calendar, Eye, Pin, FileText, Image as ImageIcon } from 'lucide-react';
+import { fetchMaklumat, MaklumatItem, getMediaUrl } from '@/lib/api';
+import { MaklumatModal } from '@/components/ui/MaklumatModal';
 
 const CATEGORIES = [
   { label: 'Semua', value: 'all' },
@@ -49,23 +50,23 @@ export default function MaklumatPage() {
   });
 
   return (
-    <div className="pt-20 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner Header ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0D5C2B, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
             <ChevronRight size={14} />
-            <Link href="/informasi" className="hover:text-white transition-colors">Informasi</Link>
+            <span className="text-white/60">Informasi</span>
             <ChevronRight size={14} />
             <span className="text-white font-medium">Maklumat & Pengumuman</span>
           </nav>
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-3 py-1 bg-yellow-400/20 text-yellow-300 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-white/10 text-white rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <Megaphone size={13} /> Warta Resmi Pesantren
             </span>
           </div>
-          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4" style={{ fontFamily: 'var(--font-playfair)' }}>
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 tracking-tight">
             Maklumat & Pengumuman
           </h1>
         </div>
@@ -92,7 +93,7 @@ export default function MaklumatPage() {
                 className="px-4 py-2 rounded-xl text-xs font-bold transition-all"
                 style={
                   selectedCategory === cat.value
-                    ? { background: '#0D5C2B', color: '#ffffff', boxShadow: '0 2px 8px rgba(13,92,43,0.25)' }
+                    ? { background: '#0A2E1C', color: '#ffffff', boxShadow: '0 2px 8px rgba(13,92,43,0.25)' }
                     : { background: '#f3f4f6', color: '#374151' }
                 }
               >
@@ -126,43 +127,76 @@ export default function MaklumatPage() {
           ) : (
             filtered.map((item) => {
               const isPenting = Boolean(item.penting);
+              const isPdf = item.file_url ? item.file_url.toLowerCase().endsWith('.pdf') : false;
+              const hasFile = Boolean(item.file_url);
+
               return (
                 <div
                   key={item.id}
-                  className={`bg-white rounded-2xl p-6 border transition-all duration-300 hover:shadow-lg ${isPenting ? 'border-amber-300 shadow-amber-500/5 bg-gradient-to-r from-amber-50/30 to-white' : 'border-gray-100'
-                    }`}
+                  className={`group bg-white rounded-2xl p-5 sm:p-6 border transition-all duration-300 hover:shadow-lg hover:border-green-300 ${
+                    isPenting
+                      ? 'border-[#169645]/40 shadow-[#169645]/5 bg-gradient-to-r from-[#EBF3EE]/60 to-white'
+                      : 'border-gray-100'
+                  }`}
                 >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-2 flex-1">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+                    {/* Content Section */}
+                    <div className="space-y-2.5 flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isPenting && (
-                          <span className="px-2.5 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-extrabold flex items-center gap-1">
+                          <span className="px-2.5 py-1 bg-[#EBF3EE] text-[#0A2E1C] border border-[#D5E3DA] rounded-full text-xs font-extrabold flex items-center gap-1 shadow-xs">
                             <Pin size={12} className="rotate-45" /> PENTING / UTAMA
                           </span>
                         )}
                         <span className="px-2.5 py-1 bg-green-50 text-green-700 rounded-full text-xs font-bold uppercase tracking-wider">
                           {item.kategori}
                         </span>
+                        {hasFile && (
+                          <span className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold flex items-center gap-1">
+                            {isPdf ? <FileText size={12} /> : <ImageIcon size={12} />}
+                            {isPdf ? 'Lampiran Dokumen PDF' : 'Lampiran Pamflet Foto'}
+                          </span>
+                        )}
                         <span className="text-xs text-gray-500 flex items-center gap-1">
                           <Calendar size={13} />
                           {formatDate(item.published_at || item.created_at)}
                         </span>
                       </div>
+
                       <h2
-                        className="text-xl font-bold text-gray-900 hover:text-green-700 transition-colors cursor-pointer"
-                        style={{ fontFamily: 'var(--font-playfair)' }}
+                        className="text-lg sm:text-xl font-bold text-gray-900 group-hover:text-green-700 transition-colors cursor-pointer leading-snug"
                         onClick={() => setActiveModal(item)}
                       >
                         {item.judul}
                       </h2>
-                      <p className="text-gray-600 text-sm line-clamp-2 leading-relaxed whitespace-pre-line">
+
+                      <p className="text-gray-600 text-sm line-clamp-2 leading-relaxed">
                         {item.konten}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-gray-100 flex-shrink-0">
+
+                    {/* Right side: Thumbnail preview + Action button */}
+                    <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end pt-3 md:pt-0 border-t md:border-t-0 border-gray-100 flex-shrink-0">
+                      {hasFile && !isPdf && (
+                        <div
+                          onClick={() => setActiveModal(item)}
+                          className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 cursor-pointer shrink-0 relative group/thumb hover:border-green-500 transition-colors"
+                          title="Klik untuk melihat pamflet"
+                        >
+                          <img
+                            src={getMediaUrl(item.file_url)}
+                            alt={`Lampiran ${item.judul}`}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover/thumb:scale-110"
+                          />
+                          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
+                            <Eye size={16} className="text-white drop-shadow" />
+                          </div>
+                        </div>
+                      )}
+
                       <button
                         onClick={() => setActiveModal(item)}
-                        className="px-4 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm"
+                        className="px-4 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold transition-all flex items-center gap-2 shadow-xs hover:shadow"
                       >
                         <Eye size={14} /> Baca Maklumat
                       </button>
@@ -175,42 +209,11 @@ export default function MaklumatPage() {
         </div>
       </div>
 
-      {/* ── Modal Pembaca Surat Maklumat ── */}
-      {activeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative border border-gray-100 max-h-[90vh] overflow-y-auto">
-            <div className="border-b-2 border-green-700 pb-4 mb-6 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-green-700 text-white flex items-center justify-center font-bold text-lg shadow">AF</div>
-                <div>
-                  <h3 className="font-bold text-green-800 text-sm uppercase">Pondok Pesantren Salafi Al-Fatich</h3>
-                  <p className="text-xs text-gray-500">Sekretariat: Tambak Osowilangun No. 98, Benowo, Surabaya</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold uppercase">{activeModal.kategori}</span>
-              <span className="text-xs text-gray-500 font-medium">Diterbitkan: {formatDate(activeModal.published_at || activeModal.created_at)}</span>
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-6 leading-snug" style={{ fontFamily: 'var(--font-playfair)' }}>{activeModal.judul}</h2>
-            <div className="prose max-w-none text-gray-700 text-sm sm:text-base leading-relaxed whitespace-pre-line bg-gray-50/60 p-6 rounded-2xl border border-gray-100 mb-6">
-              {activeModal.konten}
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100">
-              <a
-                href={`https://wa.me/6281758427600?text=${encodeURIComponent(`Assalamu'alaikum, saya ingin bertanya perihal maklumat: ${activeModal.judul}`)}`}
-                target="_blank" rel="noopener noreferrer"
-                className="flex-1 py-3 text-center rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-sm transition-all"
-              >
-                Tanya Admin via WhatsApp
-              </a>
-              <button onClick={() => setActiveModal(null)} className="px-5 py-3 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold text-sm transition-colors">
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ── Enhanced Modal Pembaca Surat Maklumat ── */}
+      <MaklumatModal
+        item={activeModal}
+        onClose={() => setActiveModal(null)}
+      />
     </div>
   );
 }

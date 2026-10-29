@@ -6,6 +6,7 @@ export interface MaklumatRow extends RowDataPacket {
     konten: string;
     kategori: 'pengumuman' | 'maklumat' | 'berita';
     penting: number;
+    file_url?: string | null;
     published_at: Date;
     created_at: Date;
     updated_at: Date;

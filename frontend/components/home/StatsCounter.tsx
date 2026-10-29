@@ -6,7 +6,7 @@ import { useInView } from 'react-intersection-observer';
 import { fetchStats, StatItem } from '@/lib/api';
 import { getStatIcon } from '@/lib/statIcons';
 
-const COLORS = ['#169645', '#F4B41A', '#169645', '#F4B41A'];
+const COLORS = ['#169645', '#0A2E1C', '#169645', '#0A2E1C'];
 
 export function StatsCounter() {
   const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.3 });

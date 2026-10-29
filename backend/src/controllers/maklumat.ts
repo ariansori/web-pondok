@@ -9,6 +9,7 @@ export interface MaklumatRow extends RowDataPacket {
     konten: string;
     kategori: 'pengumuman' | 'maklumat' | 'berita';
     penting: number; // MySQL menyimpan boolean sebagai TINYINT (0 atau 1)
+    file_url?: string | null;
     published_at: Date;
     created_at: Date;
     updated_at: Date;
@@ -49,26 +50,40 @@ export const getMaklumatById = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const createMaklumat = asyncHandler(async (req: Request, res: Response) => {
-    const { judul, konten, kategori = 'pengumuman', penting = false } = req.body;
+    const { judul, konten, kategori = 'pengumuman', penting = false, file_url } = req.body;
 
     if (!judul || !konten) {
         res.status(400).json({ success: false, message: 'Judul dan isi maklumat wajib diisi' });
         return;
     }
 
-    const [result] = await pool.query<ResultSetHeader>(
-        'INSERT INTO maklumat (judul, konten, kategori, penting, published_at) VALUES (?, ?, ?, ?, NOW())',
-        [judul, konten, kategori, penting ? 1 : 0]
-    );
+    let insertId: number;
+    try {
+        const [result] = await pool.query<ResultSetHeader>(
+            'INSERT INTO maklumat (judul, konten, kategori, penting, file_url, published_at) VALUES (?, ?, ?, ?, ?, NOW())',
+            [judul, konten, kategori, penting ? 1 : 0, file_url || null]
+        );
+        insertId = result.insertId;
+    } catch (err: any) {
+        if (err.code === 'ER_BAD_FIELD_ERROR') {
+            const [result] = await pool.query<ResultSetHeader>(
+                'INSERT INTO maklumat (judul, konten, kategori, penting, published_at) VALUES (?, ?, ?, ?, NOW())',
+                [judul, konten, kategori, penting ? 1 : 0]
+            );
+            insertId = result.insertId;
+        } else {
+            throw err;
+        }
+    }
 
-    res.status(201).json({ success: true, message: 'Maklumat berhasil diterbitkan', data: { id: result.insertId } });
+    res.status(201).json({ success: true, message: 'Maklumat berhasil diterbitkan', data: { id: insertId } });
 });
 
 export const updateMaklumat = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
     const updates = req.body;
 
-    const allowedFields = ['judul', 'konten', 'kategori', 'penting'];
+    const allowedFields = ['judul', 'konten', 'kategori', 'penting', 'file_url'];
     const fieldsToUpdate: string[] = [];
     const params: any[] = [];
 
@@ -76,7 +91,7 @@ export const updateMaklumat = asyncHandler(async (req: Request, res: Response) =
         if (updates[field] !== undefined) {
             fieldsToUpdate.push(`${field} = ?`);
             // Konversi boolean khusus untuk field 'penting'
-            params.push(field === 'penting' ? (updates[field] ? 1 : 0) : updates[field]);
+            params.push(field === 'penting' ? (updates[field] ? 1 : 0) : (updates[field] || null));
         }
     });
 
@@ -89,7 +104,18 @@ export const updateMaklumat = asyncHandler(async (req: Request, res: Response) =
     params.push(id);
 
     const query = `UPDATE maklumat SET ${fieldsToUpdate.join(', ')} WHERE id = ?`;
-    await pool.query<ResultSetHeader>(query, params);
+    try {
+        await pool.query<ResultSetHeader>(query, params);
+    } catch (err: any) {
+        if (err.code === 'ER_BAD_FIELD_ERROR' && fieldsToUpdate.some(f => f.startsWith('file_url'))) {
+            const safeFields = fieldsToUpdate.filter(f => !f.startsWith('file_url'));
+            const safeParams = params.filter((_, idx) => fieldsToUpdate[idx] && !fieldsToUpdate[idx].startsWith('file_url'));
+            safeParams.push(id);
+            await pool.query<ResultSetHeader>(`UPDATE maklumat SET ${safeFields.join(', ')} WHERE id = ?`, safeParams);
+        } else {
+            throw err;
+        }
+    }
 
     res.json({ success: true, message: 'Maklumat berhasil diperbarui' });
 });
