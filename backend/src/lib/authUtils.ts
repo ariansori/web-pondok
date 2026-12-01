@@ -24,7 +24,7 @@ const DIGEST = 'sha512';
 
 // ── Tipe ──
 
-export type UserRole = 'superadmin' | 'admin';
+export type UserRole = 'superadmin' | 'admin' | 'admin_psmb';
 
 export interface TokenPayload {
   id: number;

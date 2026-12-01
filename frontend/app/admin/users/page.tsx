@@ -25,7 +25,7 @@ interface AdminUser {
   id: number;
   nama: string;
   email: string;
-  role: 'superadmin' | 'admin';
+  role: 'superadmin' | 'admin' | 'admin_psmb';
   email_verified?: boolean | number;
   two_factor_enabled?: boolean | number;
   aktif?: boolean | number;
@@ -67,7 +67,7 @@ export default function AdminUsersPage() {
     nama: '',
     email: '',
     password: '',
-    role: 'admin' as 'superadmin' | 'admin',
+    role: 'admin' as 'superadmin' | 'admin' | 'admin_psmb',
   });
 
   const [newPassword, setNewPassword] = useState('');
@@ -249,6 +249,8 @@ export default function AdminUsersPage() {
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm ${
                         user.role === 'superadmin'
                           ? 'bg-amber-100 text-amber-800'
+                          : user.role === 'admin_psmb'
+                          ? 'bg-blue-100 text-blue-800'
                           : 'bg-green-100 text-green-800'
                       }`}>
                         {user.nama.charAt(0)}
@@ -266,10 +268,16 @@ export default function AdminUsersPage() {
                     <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 w-fit ${
                       user.role === 'superadmin'
                         ? 'bg-amber-100 text-amber-800'
+                        : user.role === 'admin_psmb'
+                        ? 'bg-blue-100 text-blue-800'
                         : 'bg-green-100 text-green-800'
                     }`}>
                       {user.role === 'superadmin' ? <ShieldCheck size={10} /> : <UserCheck size={10} />}
-                      {user.role === 'superadmin' ? 'Super Admin' : 'Admin Konten'}
+                      {user.role === 'superadmin'
+                        ? 'Super Admin'
+                        : user.role === 'admin_psmb'
+                        ? 'Admin PSMB'
+                        : 'Admin Konten'}
                     </span>
                   </td>
                   <td className="px-5 py-4">
@@ -401,14 +409,15 @@ export default function AdminUsersPage() {
                 <label className="block text-xs font-bold text-gray-700 mb-1">Peran / Role *</label>
                 <select
                   value={formData.role}
-                  onChange={e => setFormData({ ...formData, role: e.target.value as 'superadmin' | 'admin' })}
+                  onChange={e => setFormData({ ...formData, role: e.target.value as 'superadmin' | 'admin' | 'admin_psmb' })}
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-green-600"
                 >
-                  <option value="admin">Admin Konten</option>
+                  <option value="admin">Admin Konten (Web Profile)</option>
+                  <option value="admin_psmb">Admin PSMB (Khusus Portal PSMB)</option>
                   <option value="superadmin">Super Admin (Akses Penuh)</option>
                 </select>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  ⚠️ Super Admin memiliki akses penuh termasuk manajemen akun admin lain.
+                  Super Admin mengakses seluruh sistem; Admin Konten khusus Web Profile; Admin PSMB khusus Portal PSMB.
                 </p>
               </div>
 

@@ -90,6 +90,10 @@ export default function AdminLoginPage() {
             : 'Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.'
         );
       } else if (res.token && res.user) {
+        if (res.user.role === 'admin_psmb') {
+          setErrorMsg('Akun ini khusus untuk Admin PSMB. Silakan login melalui portal Admin PSMB.');
+          return;
+        }
         // Direct login if 2FA disabled
         setStoredAuth({ ...res.user, token: res.token });
         router.push('/admin');
@@ -139,6 +143,12 @@ export default function AdminLoginPage() {
     try {
       const res = await verifyOtpAdmin({ email: email.trim(), otp: otp.trim() });
       if (res.token && res.user) {
+        if (res.user.role === 'admin_psmb') {
+          setErrorMsg('Akun ini khusus untuk Admin PSMB. Silakan login melalui portal Admin PSMB.');
+          setStep(1);
+          setOtp('');
+          return;
+        }
         setStoredAuth({ ...res.user, token: res.token });
         router.push('/admin');
       }

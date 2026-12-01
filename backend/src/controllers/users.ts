@@ -5,7 +5,7 @@ import { asyncHandler } from '../middleware/errorHandler';
 import { hashPassword } from '../lib/authUtils';
 import { text, isOneOf, fail, parseId } from '../lib/validate';
 
-const ROLES = ['superadmin', 'admin'] as const;
+const ROLES = ['superadmin', 'admin', 'admin_psmb'] as const;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const PRIMARY_SUPERADMIN_ID = 1; // akun utama: tidak boleh dihapus, dinonaktifkan, atau diturunkan role-nya

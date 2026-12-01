@@ -27,6 +27,7 @@ import pendiriRoutes from './routes/pendiri';
 const app = express();
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3500';
+const PSMB_FRONTEND_URL = process.env.PSMB_FRONTEND_URL || 'http://localhost:3501';
 
 // ── Security & Performance Middleware ──
 app.use(helmet({
@@ -36,11 +37,22 @@ app.use(compression() as any);
 app.use(morgan('dev'));
 
 // ── CORS ──
+const allowedOrigins = Array.from(
+  new Set([
+    FRONTEND_URL,
+    PSMB_FRONTEND_URL,
+    'http://localhost:3500',
+    'http://localhost:3501',
+    'http://localhost:3000',
+    'http://localhost:3001',
+  ].filter(Boolean))
+);
+
 app.use(cors({
-  origin: [FRONTEND_URL, 'http://localhost:3500', 'http://localhost:3000', 'http://localhost:3001'],
+  origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Psmb-No', 'X-Psmb-Code'],
 }));
 
 // ── Body Parsing ──

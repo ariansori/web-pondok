@@ -30,7 +30,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { getStoredAuth, clearStoredAuth, isSuperAdmin } from '@/lib/auth';
+import { getStoredAuth, clearStoredAuth, isSuperAdmin, canAccessWebProfileAdmin } from '@/lib/auth';
 
 const NAV_GROUPS: {
   title: string;
@@ -100,7 +100,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isLoginPage = pathname === '/admin/login';
 
   const user = mounted && !isLoginPage ? getStoredAuth() : null;
-  const hasSession = !!user?.token;
+  const hasSession = canAccessWebProfileAdmin(user);
 
   const toggleCollapse = () => {
     setCollapsed((prev) => {

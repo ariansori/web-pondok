@@ -1,8 +1,10 @@
+export type AdminRole = 'superadmin' | 'admin' | 'admin_psmb';
+
 export interface AdminUser {
   id: number;
   nama: string;
   email: string;
-  role: 'superadmin' | 'admin';
+  role: AdminRole;
   token?: string;
   email_verified?: boolean | number;
   two_factor_enabled?: boolean | number;
@@ -56,4 +58,13 @@ export function clearStoredAuth(): void {
 export function isSuperAdmin(user?: AdminUser | null): boolean {
   if (!user) return false;
   return user.role === 'superadmin' || user.email === 'pondokputraaf@gmail.com';
+}
+
+/**
+ * Only superadmin and web profile content admin can access Web Profile /admin.
+ * Role `admin_psmb` is isolated to the standalone PSMB portal.
+ */
+export function canAccessWebProfileAdmin(user?: AdminUser | null): boolean {
+  if (!user?.token) return false;
+  return user.role === 'superadmin' || user.role === 'admin';
 }

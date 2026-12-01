@@ -43,3 +43,10 @@ export const resendOtpLimiter = createLimiter(
 
 /** Hitungan unduhan: lebih longgar karena pengguna sah bisa mengunduh beberapa dokumen. */
 export const downloadLimiter = createLimiter(60 * MINUTE, 60, 'Terlalu banyak permintaan. Coba lagi nanti.');
+
+/** Upload berkas / bukti transfer / cek status PSMB: 1 pendaftar bisa mengunggah hingga 8 berkas + 1 bukti TF. */
+export const psmbUploadLimiter = createLimiter(
+    15 * MINUTE,
+    40,
+    'Terlalu banyak unggahan atau pengecekan status. Silakan coba lagi beberapa menit lagi.',
+);

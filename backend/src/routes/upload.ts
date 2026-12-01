@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { requireAdmin } from '../middleware/auth';
+import { requireAnyAdmin } from '../middleware/auth';
 
 const router = Router();
 
@@ -58,8 +58,8 @@ const upload = multer({
   },
 });
 
-// POST /api/upload — unggah satu gambar (admin only)
-router.post('/', ...requireAdmin, (req: Request, res: Response): void => {
+// POST /api/upload — unggah satu gambar publik (Web Profile admin & PSMB admin untuk brosur/CMS)
+router.post('/', ...requireAnyAdmin, (req: Request, res: Response): void => {
   upload.single('file')(req, res, (err: any) => {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {

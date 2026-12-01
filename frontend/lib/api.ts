@@ -265,7 +265,9 @@ export interface UserItem {
   id: number;
   email: string;
   nama: string;
-  role: string;
+  role: 'superadmin' | 'admin' | 'admin_psmb';
+  email_verified?: boolean | number;
+  two_factor_enabled?: boolean | number;
   aktif?: boolean | number;
   created_at?: string;
   updated_at?: string;
@@ -274,7 +276,7 @@ export interface UserItem {
 export interface UserInput {
   email?: string;
   nama?: string;
-  role?: string;
+  role?: 'superadmin' | 'admin' | 'admin_psmb';
   password?: string;
   aktif?: boolean | number;
 }
