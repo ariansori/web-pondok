@@ -77,9 +77,9 @@ export default function FilosofiPage() {
     'Lambang resmi Pondok Pesantren Salafi Al-Fatich Surabaya memuat simbol-simbol luhur yang merefleksikan perpaduan nilai tauhid, sumber keilmuan Al-Qur\'an dan Sunnah, tradisi intelektual salafus shalih, syi\'ar dakwah Islam, serta wawasan peradaban global.';
 
   return (
-    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Hero Section ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>

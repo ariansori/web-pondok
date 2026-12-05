@@ -1,3 +1,7 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import multer from 'multer';
 import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../db/connection';
@@ -7,6 +11,105 @@ import { text, isOneOf, fail, parseId } from '../lib/validate';
 const JENJANG_LIST = ['RA', 'MI', 'MTs', 'MA', 'MADIN', 'MQ'] as const;
 const FEE_PROGRAMS = ['reguler', 'terpadu', 'mukim_pesantren', 'semua'] as const;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const WIB_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Konversi nilai DATE dari MySQL (Date object / ISO string / YYYY-MM-DD) menjadi string YYYY-MM-DD WIB. */
+function toYmdWib(value: unknown): string {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (DATE_REGEX.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
+    return Number.isNaN(d.getTime()) ? '' : WIB_DATE_FMT.format(d);
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : WIB_DATE_FMT.format(value);
+  }
+  return '';
+}
+
+function normalizePeriodRow(row: RowDataPacket): RowDataPacket & {
+  tanggal_buka: string;
+  tanggal_tutup: string;
+  biaya_pendaftaran_default: unknown;
+} {
+  return {
+    ...row,
+    tanggal_buka: toYmdWib(row.tanggal_buka),
+    tanggal_tutup: toYmdWib(row.tanggal_tutup),
+    biaya_pendaftaran_default: row.biaya_pendaftaran,
+  } as RowDataPacket & {
+    tanggal_buka: string;
+    tanggal_tutup: string;
+    biaya_pendaftaran_default: unknown;
+  };
+}
+
+// ── Public Upload Storage untuk Media CMS PSMB (Brosur, Pamflet Lembaga, Foto Hero) ──
+const PUBLIC_UPLOADS_ROOT = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.resolve(__dirname, '../../uploads');
+const PSMB_PUBLIC_MEDIA_DIR = path.join(PUBLIC_UPLOADS_ROOT, 'psmb');
+
+const CMS_ALLOWED_MIMES: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'application/pdf': '.pdf',
+};
+
+const cmsUploadStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    if (!fs.existsSync(PSMB_PUBLIC_MEDIA_DIR)) {
+      fs.mkdirSync(PSMB_PUBLIC_MEDIA_DIR, { recursive: true });
+    }
+    cb(null, PSMB_PUBLIC_MEDIA_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const ext = CMS_ALLOWED_MIMES[file.mimetype] || path.extname(file.originalname).toLowerCase() || '.bin';
+    cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+  },
+});
+
+const cmsUpload = multer({
+  storage: cmsUploadStorage,
+  fileFilter: (_req, file, cb) => {
+    if (Object.prototype.hasOwnProperty.call(CMS_ALLOWED_MIMES, file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Format media CMS harus berupa JPG, PNG, WEBP, atau PDF'));
+    }
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB
+  },
+});
+
+const JSON_CMS_KEYS = new Set(['timeline', 'lembaga_items', 'persyaratan_items']);
+
+function parseCmsRows(rows: RowDataPacket[]): Record<string, unknown> {
+  return rows.reduce<Record<string, unknown>>((acc, row) => {
+    const key = String(row.key_name);
+    const rawVal = row.value ?? '';
+    if (typeof rawVal === 'string' && JSON_CMS_KEYS.has(key) && rawVal.trim()) {
+      try {
+        acc[key] = JSON.parse(rawVal);
+        return acc;
+      } catch {
+        // Fallback ke string mentah bila bukan JSON valid
+      }
+    }
+    acc[key] = rawVal;
+    return acc;
+  }, {});
+}
 
 function toSlug(input: string): string {
   return input
@@ -26,18 +129,16 @@ function optionalInt(value: unknown): number | null {
 
 // GET /api/psmb/public/config
 export const getPsmbPublicConfig = asyncHandler(async (_req: Request, res: Response) => {
-  const [periodRows] = await pool.query<RowDataPacket[]>(
+  const [rawPeriodRows] = await pool.query<RowDataPacket[]>(
     `SELECT * FROM psmb_periods ORDER BY is_active DESC, tanggal_buka DESC, id DESC`,
   );
+  const periodRows = rawPeriodRows.map(normalizePeriodRow);
   const activePeriod = periodRows.find((p) => Boolean(p.is_active)) || periodRows[0] || null;
 
   const [settingRows] = await pool.query<RowDataPacket[]>(
     `SELECT key_name, value FROM psmb_cms_settings`,
   );
-  const settings = settingRows.reduce<Record<string, string>>((acc, row) => {
-    acc[String(row.key_name)] = row.value ?? '';
-    return acc;
-  }, {});
+  const settings = parseCmsRows(settingRows);
 
   const [feeRows] = await pool.query<RowDataPacket[]>(
     `SELECT * FROM psmb_fee_items
@@ -66,12 +167,14 @@ export const getPsmbPublicConfig = asyncHandler(async (_req: Request, res: Respo
     }, {});
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const todayWib = WIB_DATE_FMT.format(new Date());
   const isRegistrationOpen = Boolean(
     activePeriod &&
       Boolean(activePeriod.is_active) &&
-      today >= String(activePeriod.tanggal_buka).slice(0, 10) &&
-      today <= String(activePeriod.tanggal_tutup).slice(0, 10),
+      activePeriod.tanggal_buka &&
+      activePeriod.tanggal_tutup &&
+      todayWib >= activePeriod.tanggal_buka &&
+      todayWib <= activePeriod.tanggal_tutup,
   );
 
   res.json({
@@ -81,6 +184,7 @@ export const getPsmbPublicConfig = asyncHandler(async (_req: Request, res: Respo
       active_period: activePeriod,
       periods: periodRows,
       settings,
+      cms: settings,
       fees: feeRows,
       faqs: faqRows,
       registered_counts: registeredByJenjang,
@@ -98,7 +202,7 @@ export const listPeriods = asyncHandler(async (_req: Request, res: Response) => 
      FROM psmb_periods p
      ORDER BY p.is_active DESC, p.tanggal_buka DESC, p.id DESC`,
   );
-  res.json({ success: true, data: rows });
+  res.json({ success: true, data: rows.map(normalizePeriodRow) });
 });
 
 // POST /api/psmb/admin/periods
@@ -116,7 +220,7 @@ export const createPeriod = asyncHandler(async (req: Request, res: Response) => 
 
   const slug = text(body.slug, 120) || toSlug(`${tahunAjaran}-${namaGelombang}-${Date.now().toString().slice(-4)}`);
   const isActive = Boolean(body.is_active);
-  const biayaPendaftaran = optionalInt(body.biaya_pendaftaran) ?? 0;
+  const biayaPendaftaran = optionalInt(body.biaya_pendaftaran ?? body.biaya_pendaftaran_default) ?? 0;
 
   if (isActive) {
     await pool.query('UPDATE psmb_periods SET is_active = FALSE');
@@ -196,7 +300,7 @@ export const updatePeriod = asyncHandler(async (req: Request, res: Response) => 
       tanggalBuka,
       tanggalTutup,
       isActive,
-      optionalInt(body.biaya_pendaftaran) ?? 0,
+      optionalInt(body.biaya_pendaftaran ?? body.biaya_pendaftaran_default) ?? 0,
       optionalInt(body.kuota_ra),
       optionalInt(body.kuota_mi),
       optionalInt(body.kuota_mts),
@@ -246,38 +350,82 @@ export const deletePeriod = asyncHandler(async (req: Request, res: Response) => 
 // GET /api/psmb/admin/cms
 export const getPsmbCms = asyncHandler(async (_req: Request, res: Response) => {
   const [settingsRows] = await pool.query<RowDataPacket[]>('SELECT key_name, value FROM psmb_cms_settings');
-  const settings = settingsRows.reduce<Record<string, string>>((acc, r) => {
-    acc[String(r.key_name)] = r.value ?? '';
-    return acc;
-  }, {});
+  const settings = parseCmsRows(settingsRows);
   const [fees] = await pool.query<RowDataPacket[]>(
     'SELECT * FROM psmb_fee_items ORDER BY jenjang ASC, sort_order ASC, id ASC',
   );
   const [faqs] = await pool.query<RowDataPacket[]>(
     'SELECT * FROM psmb_faqs ORDER BY sort_order ASC, id ASC',
   );
-  res.json({ success: true, data: { settings, fees, faqs } });
+  res.json({ success: true, data: { settings, cms: settings, fees, faqs } });
 });
 
 // PUT /api/psmb/admin/cms
 export const updatePsmbCms = asyncHandler(async (req: Request, res: Response) => {
-  const updates = req.body;
-  if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     fail(res, 400, 'Data CMS tidak valid');
     return;
   }
 
+  // Mendukung payload { cms: { ... } }, { settings: { ... } }, maupun flat { key: value }
+  const updates =
+    body.cms && typeof body.cms === 'object' && !Array.isArray(body.cms)
+      ? body.cms
+      : body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+      ? body.settings
+      : body;
+
   for (const [key, value] of Object.entries(updates)) {
     const cleanKey = text(key, 100);
     if (!cleanKey || value === undefined) continue;
+    const serialized =
+      value === null
+        ? ''
+        : typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value);
     await pool.query(
       'INSERT INTO psmb_cms_settings (key_name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-      [cleanKey, value === null ? '' : String(value)],
+      [cleanKey, serialized],
     );
   }
 
   res.json({ success: true, message: 'Pengaturan CMS PSMB berhasil disimpan' });
 });
+
+// POST /api/psmb/admin/cms/upload — Unggah media publik CMS (E-Brosur, Pamflet Lembaga, Foto Hero)
+export const uploadPsmbCmsMedia = (req: Request, res: Response): void => {
+  cmsUpload.single('file')(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        fail(res, 400, 'Ukuran file maksimal 5MB');
+        return;
+      }
+      fail(res, 400, err.message);
+      return;
+    }
+    if (err) {
+      fail(res, 400, (err as Error).message || 'Gagal mengunggah media CMS');
+      return;
+    }
+    if (!req.file) {
+      fail(res, 400, 'Tidak ada file yang diunggah');
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: 'Media CMS berhasil diunggah',
+      data: {
+        url: `/uploads/psmb/${req.file.filename}`,
+        filename: req.file.filename,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+      },
+    });
+  });
+};
 
 // ── Admin: Rincian Biaya (psmb_fee_items) ──
 
@@ -395,8 +543,8 @@ export const listFaqs = asyncHandler(async (_req: Request, res: Response) => {
 // POST /api/psmb/admin/faqs
 export const createFaq = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body ?? {};
-  const question = text(body.question, 300);
-  const answer = text(body.answer, 3000);
+  const question = text(body.question ?? body.pertanyaan, 300);
+  const answer = text(body.answer ?? body.jawaban, 3000);
   if (!question || !answer) {
     fail(res, 400, 'Pertanyaan dan jawaban FAQ wajib diisi');
     return;
@@ -416,8 +564,8 @@ export const updateFaq = asyncHandler(async (req: Request, res: Response) => {
     return;
   }
   const body = req.body ?? {};
-  const question = text(body.question, 300);
-  const answer = text(body.answer, 3000);
+  const question = text(body.question ?? body.pertanyaan, 300);
+  const answer = text(body.answer ?? body.jawaban, 3000);
   if (!question || !answer) {
     fail(res, 400, 'Pertanyaan dan jawaban FAQ wajib diisi');
     return;

@@ -1,11 +1,17 @@
 import mysql from 'mysql2/promise';
 
+const dbHost = process.env.DB_HOST || process.env.MYSQLHOST || 'localhost';
+const dbPort = Number(process.env.DB_PORT || process.env.MYSQLPORT) || 3306;
+const dbUser = process.env.DB_USER || process.env.MYSQLUSER || 'alfatich';
+const dbPassword = process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? 'alfatich123';
+const dbName = process.env.DB_NAME || process.env.MYSQLDATABASE || 'alfatich_db';
+
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || 'alfatich',
-  password: process.env.DB_PASSWORD || 'alfatich123',
-  database: process.env.DB_NAME || 'alfatich_db',
+  host: dbHost,
+  port: dbPort,
+  user: dbUser,
+  password: dbPassword,
+  database: dbName,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -16,7 +22,7 @@ const pool = mysql.createPool({
 // Test connection on startup
 pool.getConnection()
   .then(conn => {
-    console.log('✅ MySQL connected to', process.env.DB_NAME || 'alfatich_db');
+    console.log('✅ MySQL connected to', dbName);
     conn.release();
   })
   .catch(err => {

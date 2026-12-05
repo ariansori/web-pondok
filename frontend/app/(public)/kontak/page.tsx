@@ -99,33 +99,34 @@ export default function KontakPage() {
   const waLink = `https://wa.me/${cleanWaNumber.startsWith('0') ? '62' + cleanWaNumber.slice(1) : cleanWaNumber.startsWith('62') ? cleanWaNumber : '62' + cleanWaNumber}`;
 
   return (
-    <div className="bg-[#F8FAF9] min-h-screen pt-28 sm:pt-32 pb-20">
-      {/* ── BREADCRUMB ── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6">
-        <nav className="flex items-center gap-2 text-xs text-gray-500">
-          <Link href="/" className="hover:text-emerald-700 transition-colors">
-            Beranda
-          </Link>
-          <ChevronRight size={13} className="text-gray-400" />
-          <span className="text-emerald-700 font-semibold">Hubungi Kami</span>
-        </nav>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        
-        {/* ── HEADER HALAMAN ── */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-bold shadow-2xs">
-            <Sparkles size={13} className="text-emerald-600" />
+    <div className="min-h-screen pb-20" style={{ background: 'var(--color-off-white)' }}>
+      {/* ── BANNER JUDUL HALAMAN (SEAMLESS TANPA CELAH PUTIH) ── */}
+      <div
+        style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }}
+        className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 relative overflow-hidden"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <nav className="flex items-center gap-2 text-white/60 text-xs sm:text-sm mb-4">
+            <Link href="/" className="hover:text-white transition-colors">
+              Beranda
+            </Link>
+            <ChevronRight size={14} />
+            <span className="text-white font-medium">Hubungi Kami</span>
+          </nav>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-emerald-100 text-xs font-semibold mb-3">
+            <Sparkles size={13} className="text-yellow-300" />
             <span>Pusat Layanan Informasi &amp; Sekretariat</span>
           </div>
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0F1713] tracking-tight">
+          <h1 className="text-white text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
             Hubungi &amp; Kunjungi PP. Al-Fatich
           </h1>
-          <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+          <p className="text-white/80 text-sm sm:text-base mt-3 max-w-2xl leading-relaxed">
             Silaturahim, konsultasi pendaftaran santri baru, konfirmasi kunjungan wali santri, dan koordinasi kelembagaan Pondok Pesantren Salafi Al-Fatich Surabaya.
           </p>
         </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 space-y-10">
 
         {/* ── VIEW UTAMA PONDOK (HERO CARD) ── */}
         <div className="relative w-full rounded-3xl overflow-hidden border border-emerald-900/10 shadow-lg bg-gradient-to-br from-[#0A2E1C] via-[#14422B] to-[#0A2E1C] text-white">

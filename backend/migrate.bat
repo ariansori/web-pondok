@@ -1,50 +1,16 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal
 cd /d "%~dp0"
 
 echo ==================================================
-echo [Al-Fatich] Menjalankan Migrasi Database...
+echo [Al-Fatich] Menjalankan Migrasi Database (Node.js)
 echo ==================================================
 
-:: 1. Cek docker native di Windows
-where docker >nul 2>nul
-if !errorlevel! equ 0 (
-    docker compose ps --services --filter "status=running" 2>nul | findstr /i "backend" >nul
-    if !errorlevel! equ 0 (
-        echo [Info] Mengeksekusi via Docker Compose native...
-        docker compose exec backend bun scripts/migrate.js %*
-        goto :end
-    )
-)
-
-:: 2. Cek docker via WSL
-where wsl >nul 2>nul
-if !errorlevel! equ 0 (
-    wsl docker compose ps --services --filter "status=running" 2>nul | findstr /i "backend" >nul
-    if !errorlevel! equ 0 (
-        echo [Info] Mengeksekusi via Docker Compose WSL...
-        wsl docker compose exec backend bun scripts/migrate.js %*
-        goto :end
-    )
-)
-
-:: 3. Eksekusi langsung dari Windows Host via Node.js
 where node >nul 2>nul
-if !errorlevel! equ 0 (
-    echo [Info] Mengeksekusi langsung dari Host Node.js...
-    node scripts/migrate.js %*
-    goto :end
+if errorlevel 1 (
+    echo [Error] Node.js tidak ditemukan di PATH Windows.
+    exit /b 1
 )
 
-:: 4. Eksekusi langsung dari Windows Host via Bun
-where bun >nul 2>nul
-if !errorlevel! equ 0 (
-    echo [Info] Mengeksekusi langsung dari Host Bun...
-    bun scripts/migrate.js %*
-    goto :end
-)
-
-echo [Error] Node.js, Bun, atau Docker tidak ditemukan.
-exit /b 1
-
-:end
+node scripts/migrate.js %*
+exit /b %errorlevel%

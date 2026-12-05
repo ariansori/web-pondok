@@ -104,7 +104,7 @@ function verifyToken(token) {
         // exp wajib ada dan belum lewat
         if (typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000))
             return null;
-        if (payload.role !== 'superadmin' && payload.role !== 'admin')
+        if (payload.role !== 'superadmin' && payload.role !== 'admin' && payload.role !== 'admin_psmb')
             return null;
         return payload;
     }

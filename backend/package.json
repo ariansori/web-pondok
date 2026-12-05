@@ -4,10 +4,13 @@
   "description": "Backend API for Pondok Pesantren Al-Fatich website",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "migrate": "node scripts/migrate.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "dependencies": {
     "compression": "^1.7.4",
@@ -30,6 +33,7 @@
     "@types/multer": "^1.4.11",
     "@types/node": "^20.12.7",
     "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.19.2",
     "typescript": "^5.4.5"
   }
 }

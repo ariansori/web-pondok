@@ -90,9 +90,9 @@ export default function PublicAgendaPage() {
   }, [selectedItem]);
 
   return (
-    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner Header ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <nav className="flex items-center gap-2 text-white/60 text-sm mb-4">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>

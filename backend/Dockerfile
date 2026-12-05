@@ -26,6 +26,6 @@ COPY scripts/migrate-cli.sh ./migrate
 
 RUN chmod +x entrypoint.sh migrate && mkdir -p uploads
 
-EXPOSE 5000
+EXPOSE 5500
 ENTRYPOINT ["./entrypoint.sh"]
 CMD ["bun", "dist/index.js"]

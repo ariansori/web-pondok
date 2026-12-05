@@ -1,10 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.requireSuperAdmin = exports.requireAdmin = exports.requireRole = exports.requireAuth = exports.ROLES = void 0;
+exports.requireSuperAdmin = exports.requireAnyAdmin = exports.requirePsmbAdmin = exports.requireAdmin = exports.requireRole = exports.requireAuth = exports.ROLES = void 0;
 const authUtils_1 = require("../lib/authUtils");
 exports.ROLES = {
     SUPER_ADMIN: 'superadmin',
     ADMIN: 'admin',
+    ADMIN_PSMB: 'admin_psmb',
 };
 const requireAuth = (req, res, next) => {
     const header = req.headers.authorization;
@@ -28,5 +29,10 @@ const requireRole = (...roles) => (req, res, next) => {
 };
 exports.requireRole = requireRole;
 exports.requireAdmin = [exports.requireAuth, (0, exports.requireRole)(exports.ROLES.ADMIN, exports.ROLES.SUPER_ADMIN)];
+exports.requirePsmbAdmin = [exports.requireAuth, (0, exports.requireRole)(exports.ROLES.ADMIN_PSMB, exports.ROLES.SUPER_ADMIN)];
+exports.requireAnyAdmin = [
+    exports.requireAuth,
+    (0, exports.requireRole)(exports.ROLES.ADMIN, exports.ROLES.ADMIN_PSMB, exports.ROLES.SUPER_ADMIN),
+];
 exports.requireSuperAdmin = [exports.requireAuth, (0, exports.requireRole)(exports.ROLES.SUPER_ADMIN)];
 //# sourceMappingURL=auth.js.map

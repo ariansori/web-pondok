@@ -1,41 +1,59 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const mysql = require('mysql2/promise');
 const fs = require('fs');
-const path = require('path');
 
 async function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function connectWithRetry() {
-  const host = process.env.DB_HOST || 'localhost';
-  const port = Number(process.env.DB_PORT) || 3306;
-  const user = process.env.DB_USER || 'alfatich';
-  const password = process.env.DB_PASSWORD || 'alfatich123';
-  const database = process.env.DB_NAME || 'alfatich_db';
+  const host = process.env.DB_HOST || process.env.MYSQLHOST || '127.0.0.1';
+  const port = Number(process.env.DB_PORT || process.env.MYSQLPORT) || 3306;
+  const user = process.env.DB_USER || process.env.MYSQLUSER || 'root';
+  const password = process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? '';
+  const database = process.env.DB_NAME || process.env.MYSQLDATABASE || 'alfatich_db';
 
   console.log('--------------------------------------------------');
-  console.log('🚀 Al-Fatich Database Migration Runner');
-  console.log(`📡 Menghubungkan ke MySQL ${host}:${port} (${user})...`);
+  console.log('🚀 Al-Fatich Database Migration Runner (Node.js)');
+  console.log(`📡 Menghubungkan ke MySQL ${host}:${port} (${user} -> ${database})...`);
   console.log('--------------------------------------------------');
 
-  const maxAttempts = 20;
+  const maxAttempts = 10;
   const delayMs = 2000;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
+      // Coba konek langsung ke DB target (kompatibel penuh dengan Shared MySQL Hostinger tanpa hak CREATE DATABASE)
       const conn = await mysql.createConnection({
         host,
         port,
         user,
         password,
+        database,
         multipleStatements: true,
       });
-      return { conn, database };
+      return { conn, database, createdNow: false };
     } catch (err) {
+      // Jika database belum ada di lokal Windows, buat otomatis
+      if (err.code === 'ER_BAD_DB_ERROR') {
+        const rootConn = await mysql.createConnection({
+          host,
+          port,
+          user,
+          password,
+          multipleStatements: true,
+        });
+        await rootConn.query(
+          `CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+        );
+        await rootConn.changeUser({ database });
+        return { conn: rootConn, database, createdNow: true };
+      }
+
       if (attempt === maxAttempts) {
         console.error(`\n❌ Gagal terhubung ke MySQL setelah ${maxAttempts} percobaan:`, err.message);
-        console.error('   Periksa konfigurasi DB_HOST, DB_USER, DB_PASSWORD di file .env');
+        console.error('   Pastikan MySQL Windows (Laragon/XAMPP/Service) aktif dan DB_HOST/DB_PORT/DB_USER/DB_PASSWORD di backend/.env benar.');
         process.exit(1);
       }
       process.stdout.write(`⏳ Menunggu MySQL siap (percobaan ${attempt}/${maxAttempts})...\r`);
@@ -44,18 +62,23 @@ async function connectWithRetry() {
   }
 }
 
+/**
+ * Normalisasi SQL agar kompatibel dengan Shared MySQL Hostinger
+ * (nama database ber-prefix seperti u123456_alfatich dan tanpa hak CREATE DATABASE / USE alfatich_db).
+ */
+function normalizeSqlForTargetDb(rawSql) {
+  return rawSql
+    .replace(/^\s*CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?alfatich_db`?[^;]*;\s*/gim, '')
+    .replace(/^\s*USE\s+`?alfatich_db`?\s*;\s*/gim, '');
+}
+
 async function runMigrations() {
-  const { conn, database } = await connectWithRetry();
+  const { conn, database, createdNow } = await connectWithRetry();
 
   try {
-    // 1. Pastikan database ada
-    await conn.query(
-      `CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
-    );
-    await conn.changeUser({ database });
-    console.log(`\n✅ Database "${database}" siap digunakan.`);
+    console.log(`\n✅ Terhubung ke database "${database}"${createdNow ? ' (baru dibuat)' : ''}.`);
 
-    // 2. Buat tabel pelacak migrasi
+    // 1. Buat tabel pelacak migrasi
     await conn.query(`
       CREATE TABLE IF NOT EXISTS \`_migrations\` (
         \`id\` INT PRIMARY KEY AUTO_INCREMENT,
@@ -65,18 +88,15 @@ async function runMigrations() {
       ) ENGINE=InnoDB;
     `);
 
-    // 3. Ambil daftar file yang sudah dieksekusi
+    // 2. Ambil daftar file yang sudah dieksekusi
     const [rows] = await conn.query('SELECT filename FROM `_migrations`');
     const executedFiles = new Set(rows.map((r) => r.filename));
 
     const [batchRows] = await conn.query('SELECT MAX(batch) as max_batch FROM `_migrations`');
     const currentBatch = (batchRows[0]?.max_batch || 0) + 1;
 
-    // 4. Cari folder migrations (support dipanggil dari root atau dari backend/)
+    // 3. Cari folder migrations
     let migrationsDir = path.resolve(__dirname, '../src/db/migrations');
-    if (!fs.existsSync(migrationsDir)) {
-      migrationsDir = path.resolve(__dirname, 'src/db/migrations');
-    }
     if (!fs.existsSync(migrationsDir)) {
       migrationsDir = path.resolve(process.cwd(), 'src/db/migrations');
     }
@@ -102,10 +122,11 @@ async function runMigrations() {
 
     console.log(`📦 Ditemukan ${pendingFiles.length} file migrasi baru untuk dieksekusi:\n`);
 
-    // 5. Jalankan migrasi yang belum dieksekusi
+    // 4. Jalankan migrasi yang belum dieksekusi
     for (const file of pendingFiles) {
       const filePath = path.join(migrationsDir, file);
-      const sql = fs.readFileSync(filePath, 'utf-8');
+      const rawSql = fs.readFileSync(filePath, 'utf-8');
+      const sql = normalizeSqlForTargetDb(rawSql);
 
       process.stdout.write(`⏳ Menjalankan [${file}]... `);
 

@@ -92,8 +92,8 @@ export default function LembagaDetailPage() {
 
   if (loading) {
     return (
-      <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
-        <div className="h-56 animate-pulse" style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} />
+      <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+        <div className="h-72 sm:h-80 animate-pulse" style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
           <div className="h-32 bg-white rounded-3xl animate-pulse border border-gray-100" />
           <div className="h-64 bg-white rounded-3xl animate-pulse border border-gray-100" />
@@ -104,7 +104,7 @@ export default function LembagaDetailPage() {
 
   if (notFound || !lembaga) {
     return (
-      <div className="pt-24 sm:pt-28 min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--color-off-white)' }}>
+      <div className="pt-28 md:pt-36 min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--color-off-white)' }}>
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 text-center max-w-md">
           <AlertCircle size={40} className="text-[#52665A] mx-auto mb-4" />
           <h1 className="text-xl font-bold text-gray-900 mb-2">Lembaga tidak ditemukan</h1>
@@ -132,9 +132,9 @@ export default function LembagaDetailPage() {
   const kategoriLabel = lembaga.kategori === 'dloruriyat' ? 'Dloruriyat (Utama)' : 'Hajiyat (Formal)';
 
   return (
-    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Hero Section ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-14 sm:py-18 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 relative overflow-hidden">
         {/* Subtle decorative glow */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl pointer-events-none" />
 

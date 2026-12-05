@@ -25,9 +25,15 @@ import penulisRoutes from './routes/penulis';
 import pendiriRoutes from './routes/pendiri';
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+// Percayai reverse proxy (Railway, Nginx, Cloudflare) agar express-rate-limit membaca IP klien asli
+app.set('trust proxy', 1);
+
+const PORT = process.env.PORT || process.env.BACKEND_PORT || 5500;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3500';
 const PSMB_FRONTEND_URL = process.env.PSMB_FRONTEND_URL || 'http://localhost:3501';
+const UPLOADS_DIR = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.resolve(__dirname, '../uploads');
 
 // ── Security & Performance Middleware ──
 app.use(helmet({
@@ -37,15 +43,23 @@ app.use(compression() as any);
 app.use(morgan('dev'));
 
 // ── CORS ──
+const parseOrigins = (value?: string): string[] =>
+  (value || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
 const allowedOrigins = Array.from(
   new Set([
-    FRONTEND_URL,
-    PSMB_FRONTEND_URL,
+    ...parseOrigins(FRONTEND_URL),
+    ...parseOrigins(PSMB_FRONTEND_URL),
     'http://localhost:3500',
+    'http://127.0.0.1:3500',
     'http://localhost:3501',
+    'http://127.0.0.1:3501',
     'http://localhost:3000',
     'http://localhost:3001',
-  ].filter(Boolean))
+  ])
 );
 
 app.use(cors({
@@ -60,7 +74,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Static Files (uploads) ──
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(UPLOADS_DIR));
 
 // ── Health Check ──
 app.get('/health', (_req, res) => {

@@ -5,7 +5,10 @@ import multer from 'multer';
 import { Request } from 'express';
 
 // Direktori penyimpanan PRIVAT untuk berkas pendaftar & bukti transfer (TIDAK di-expose via express.static)
-export const PSMB_PRIVATE_DIR = path.resolve(__dirname, '../../private_uploads/psmb');
+// Mendukung PRIVATE_UPLOAD_DIR eksternal agar tidak terhapus saat redeploy Git di Hostinger
+export const PSMB_PRIVATE_DIR = process.env.PRIVATE_UPLOAD_DIR
+  ? path.resolve(process.env.PRIVATE_UPLOAD_DIR)
+  : path.resolve(__dirname, '../../private_uploads/psmb');
 
 if (!fs.existsSync(PSMB_PRIVATE_DIR)) {
   fs.mkdirSync(PSMB_PRIVATE_DIR, { recursive: true });

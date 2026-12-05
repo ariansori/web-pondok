@@ -194,9 +194,9 @@ export default function PSMBPage() {
       : null;
 
   return (
-    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Hero Banner with Countdown ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-16 sm:py-20 text-white relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 text-white relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#169645]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center sm:text-left">
           <div className="flex items-center justify-center sm:justify-start gap-2 mb-4">

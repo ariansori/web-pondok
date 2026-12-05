@@ -27,6 +27,7 @@ import {
   deletePeriod,
   getPsmbCms,
   updatePsmbCms,
+  uploadPsmbCmsMedia,
   listFees,
   createFee,
   updateFee,
@@ -72,6 +73,7 @@ router.delete('/admin/periods/:id', ...requirePsmbAdmin, deletePeriod);
 
 router.get('/admin/cms', ...requirePsmbAdmin, getPsmbCms);
 router.put('/admin/cms', ...requirePsmbAdmin, updatePsmbCms);
+router.post('/admin/cms/upload', ...requirePsmbAdmin, uploadPsmbCmsMedia);
 
 router.get('/admin/fees', ...requirePsmbAdmin, listFees);
 router.post('/admin/fees', ...requirePsmbAdmin, createFee);

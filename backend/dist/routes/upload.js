@@ -9,8 +9,10 @@ const path_1 = __importDefault(require("path"));
 const fs_1 = __importDefault(require("fs"));
 const auth_1 = require("../middleware/auth");
 const router = (0, express_1.Router)();
-// Pastikan direktori uploads tersedia
-const uploadsDir = path_1.default.resolve(__dirname, '../../uploads');
+// Pastikan direktori uploads tersedia (mendukung UPLOAD_DIR eksternal untuk Hostinger/production)
+const uploadsDir = process.env.UPLOAD_DIR
+    ? path_1.default.resolve(process.env.UPLOAD_DIR)
+    : path_1.default.resolve(__dirname, '../../uploads');
 if (!fs_1.default.existsSync(uploadsDir)) {
     fs_1.default.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -54,8 +56,8 @@ const upload = (0, multer_1.default)({
         fileSize: 10 * 1024 * 1024, // 10MB
     },
 });
-// POST /api/upload — unggah satu gambar (admin only)
-router.post('/', ...auth_1.requireAdmin, (req, res) => {
+// POST /api/upload — unggah satu gambar publik (Web Profile admin & PSMB admin untuk brosur/CMS)
+router.post('/', ...auth_1.requireAnyAdmin, (req, res) => {
     upload.single('file')(req, res, (err) => {
         if (err instanceof multer_1.default.MulterError) {
             if (err.code === 'LIMIT_FILE_SIZE') {

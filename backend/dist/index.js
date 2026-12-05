@@ -27,8 +27,14 @@ const upload_1 = __importDefault(require("./routes/upload"));
 const penulis_1 = __importDefault(require("./routes/penulis"));
 const pendiri_1 = __importDefault(require("./routes/pendiri"));
 const app = (0, express_1.default)();
-const PORT = process.env.PORT || 5000;
+// Percayai reverse proxy (Railway, Nginx, Cloudflare) agar express-rate-limit membaca IP klien asli
+app.set('trust proxy', 1);
+const PORT = process.env.PORT || process.env.BACKEND_PORT || 5500;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3500';
+const PSMB_FRONTEND_URL = process.env.PSMB_FRONTEND_URL || 'http://localhost:3501';
+const UPLOADS_DIR = process.env.UPLOAD_DIR
+    ? path_1.default.resolve(process.env.UPLOAD_DIR)
+    : path_1.default.resolve(__dirname, '../uploads');
 // ── Security & Performance Middleware ──
 app.use((0, helmet_1.default)({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -36,17 +42,31 @@ app.use((0, helmet_1.default)({
 app.use((0, compression_1.default)());
 app.use((0, morgan_1.default)('dev'));
 // ── CORS ──
+const parseOrigins = (value) => (value || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+const allowedOrigins = Array.from(new Set([
+    ...parseOrigins(FRONTEND_URL),
+    ...parseOrigins(PSMB_FRONTEND_URL),
+    'http://localhost:3500',
+    'http://127.0.0.1:3500',
+    'http://localhost:3501',
+    'http://127.0.0.1:3501',
+    'http://localhost:3000',
+    'http://localhost:3001',
+]));
 app.use((0, cors_1.default)({
-    origin: [FRONTEND_URL, 'http://localhost:3500', 'http://localhost:3000', 'http://localhost:3001'],
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Psmb-No', 'X-Psmb-Code'],
 }));
 // ── Body Parsing ──
 app.use(express_1.default.json({ limit: '10mb' }));
 app.use(express_1.default.urlencoded({ extended: true, limit: '10mb' }));
 // ── Static Files (uploads) ──
-app.use('/uploads', express_1.default.static(path_1.default.join(__dirname, '../uploads')));
+app.use('/uploads', express_1.default.static(UPLOADS_DIR));
 // ── Health Check ──
 app.get('/health', (_req, res) => {
     res.json({ status: 'OK', timestamp: new Date().toISOString(), service: 'alfatich-api' });

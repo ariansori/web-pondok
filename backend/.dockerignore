@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+uploads
+private_uploads
+.git
+.gitignore
+docker-compose.yml
+*.bat

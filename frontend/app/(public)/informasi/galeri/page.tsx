@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { ChevronRight, Image as ImageIcon, Play, Search, X, ExternalLink, Calendar, Tag, RefreshCw } from 'lucide-react';
+import { ChevronRight, Image as ImageIcon, Play, Search, X, ExternalLink, Calendar, Tag, RefreshCw, Maximize2 } from 'lucide-react';
 import Link from 'next/link';
 import { fetchGaleri, GaleriItem, getMediaUrl } from '@/lib/api';
 
@@ -64,9 +64,9 @@ export default function GaleriPage() {
   }, [galleryList, category, type, search]);
 
   return (
-    <div className="pt-24 sm:pt-28 min-h-screen" style={{ background: 'var(--color-off-white)' }}>
+    <div className="min-h-screen" style={{ background: 'var(--color-off-white)' }}>
       {/* ── Banner ── */}
-      <div style={{ background: 'linear-gradient(135deg, #0A2E1C, #169645)' }} className="py-14 sm:py-18 relative overflow-hidden">
+      <div style={{ background: 'linear-gradient(135deg, #0A2E1C 0%, #169645 100%)' }} className="pt-24 pb-12 sm:pt-28 sm:pb-14 md:pt-36 md:pb-16 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -201,35 +201,44 @@ export default function GaleriPage() {
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent group-hover:from-black/90 transition-colors" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0A2E1C]/90 via-[#0A2E1C]/20 to-transparent group-hover:from-[#0A2E1C]/95 transition-colors" />
 
-                  {/* Icon Indicator */}
-                  <div className="absolute inset-0 flex items-center justify-center opacity-30 group-hover:opacity-80 transition-opacity pointer-events-none">
-                    {item.tipe === 'video' ? (
-                      <div className="w-11 h-11 rounded-full bg-[#169645] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                        <Play size={20} className="fill-white translate-x-0.5" />
-                      </div>
+                  {/* Top Badges */}
+                  <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2">
+                    {item.kategori ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0A2E1C]/75 backdrop-blur-sm text-emerald-200 border border-white/15">
+                        {item.kategori}
+                      </span>
                     ) : (
-                      <ImageIcon size={36} className="text-white" />
+                      <span />
+                    )}
+
+                    {item.tipe === 'video' ? (
+                      <span className="bg-[#169645] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                        <Play size={9} className="fill-white" /> VIDEO
+                      </span>
+                    ) : (
+                      <span className="w-7 h-7 rounded-full bg-white/15 backdrop-blur-sm text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity border border-white/20">
+                        <Maximize2 size={13} />
+                      </span>
                     )}
                   </div>
 
+                  {/* Video Play Center Button (hanya untuk video) */}
+                  {item.tipe === 'video' && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="w-12 h-12 rounded-full bg-[#169645]/95 text-white flex items-center justify-center shadow-lg border-2 border-white/30 group-hover:scale-110 transition-transform">
+                        <Play size={20} className="fill-white translate-x-0.5" />
+                      </div>
+                    </div>
+                  )}
+
                   {/* Details Overlay */}
-                  <div className="relative z-10 p-3 sm:p-4">
-                    <span className="text-[10px] sm:text-xs font-bold text-[#22B056] uppercase tracking-wider">
-                      {item.kategori}
-                    </span>
-                    <p className="text-white font-bold text-xs sm:text-sm mt-0.5 line-clamp-2 leading-tight">
+                  <div className="relative z-10 p-3.5 sm:p-4">
+                    <p className="text-white font-bold text-xs sm:text-sm line-clamp-2 leading-snug">
                       {item.judul}
                     </p>
                   </div>
-
-                  {/* Video Badge */}
-                  {item.tipe === 'video' && (
-                    <div className="absolute top-2.5 right-2.5 bg-[#0A2E1C]/80 backdrop-blur-xs text-[#EBF3EE] text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 border border-white/20 shadow-md">
-                      <Play size={9} className="fill-[#169645] text-[#169645]" /> VIDEO
-                    </div>
-                  )}
                 </div>
               );
             })}

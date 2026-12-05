@@ -8,4 +8,6 @@ export declare const otpLimiter: import("express-rate-limit").RateLimitRequestHa
 export declare const resendOtpLimiter: import("express-rate-limit").RateLimitRequestHandler;
 /** Hitungan unduhan: lebih longgar karena pengguna sah bisa mengunduh beberapa dokumen. */
 export declare const downloadLimiter: import("express-rate-limit").RateLimitRequestHandler;
+/** Upload berkas / bukti transfer / cek status PSMB: 1 pendaftar bisa mengunggah hingga 8 berkas + 1 bukti TF. */
+export declare const psmbUploadLimiter: import("express-rate-limit").RateLimitRequestHandler;
 //# sourceMappingURL=rateLimit.d.ts.map

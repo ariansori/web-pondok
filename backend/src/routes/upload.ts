@@ -6,8 +6,10 @@ import { requireAnyAdmin } from '../middleware/auth';
 
 const router = Router();
 
-// Pastikan direktori uploads tersedia
-const uploadsDir = path.resolve(__dirname, '../../uploads');
+// Pastikan direktori uploads tersedia (mendukung UPLOAD_DIR eksternal untuk Hostinger/production)
+const uploadsDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.resolve(__dirname, '../../uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
