@@ -15,17 +15,7 @@ import {
   Sparkles,
   ExternalLink
 } from 'lucide-react';
-import { fetchBahtsu } from '@/lib/api';
-
-type BahtsuItem = {
-  id: number;
-  judul: string;
-  kategori: string;
-  tahun: number;
-  deskripsi: string;
-  file_url?: string;
-  download_count?: number;
-};
+import { fetchBahtsu, type BahtsuItem } from '@/lib/api';
 
 const FALLBACK_BAHTSU: BahtsuItem[] = [
   {

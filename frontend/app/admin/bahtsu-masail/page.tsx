@@ -14,7 +14,13 @@ import {
   BookOpen,
   Check,
 } from 'lucide-react';
-import { fetchBahtsu, createBahtsu, updateBahtsu, deleteBahtsu } from '@/lib/api';
+import {
+  fetchBahtsu,
+  createBahtsu,
+  updateBahtsu,
+  deleteBahtsu,
+  type BahtsuItem as ApiBahtsuItem,
+} from '@/lib/api';
 
 interface BahtsuItem {
   id: number;
@@ -26,6 +32,41 @@ interface BahtsuItem {
   referensi?: string;
   file_url?: string;
   created_at?: string;
+}
+
+function parseDeskripsiFields(deskripsi?: string) {
+  const text = deskripsi || '';
+  const extract = (label: string) => {
+    const match = text.match(new RegExp(`(?:^|\\n)${label}:\\s*([\\s\\S]*?)(?=\\n\\n(?:Tashawwur|Hukum|Dalil|Referensi):|$)`, 'i'));
+    return match ? match[1].trim() : '';
+  };
+
+  const tashawwur = extract('Tashawwur');
+  const hukum = extract('Hukum');
+  const dalil = extract('Dalil');
+  const referensi = extract('Referensi');
+
+  return {
+    tashawwur: tashawwur || (!hukum ? text : ''),
+    hukum,
+    dalil: dalil || undefined,
+    referensi: referensi || undefined,
+  };
+}
+
+function mapApiBahtsu(item: ApiBahtsuItem): BahtsuItem {
+  const parsed = parseDeskripsiFields(item.deskripsi);
+  return {
+    id: item.id,
+    judul: item.judul,
+    tahun: item.tahun,
+    tashawwur: parsed.tashawwur,
+    hukum: parsed.hukum,
+    dalil: parsed.dalil,
+    referensi: parsed.referensi,
+    file_url: item.file_url ?? undefined,
+    created_at: item.created_at,
+  };
 }
 
 const FALLBACK_BAHTSU: BahtsuItem[] = [
@@ -74,7 +115,7 @@ export default function AdminBahtsuMasailPage() {
   useEffect(() => {
     fetchBahtsu()
       .then(data => {
-        if (Array.isArray(data)) setBahtsuList(data);
+        if (Array.isArray(data)) setBahtsuList(data.map(mapApiBahtsu));
       })
       .catch(() => {})
       .finally(() => setLoading(false));

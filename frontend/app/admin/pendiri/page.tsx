@@ -339,7 +339,11 @@ export default function AdminPendiriPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-gray-900 text-base leading-snug">{item.nama}</h3>
-                        {!item.aktif && <EyeOff size={14} className="text-gray-300 shrink-0" title="Nonaktif" />}
+                        {!item.aktif && (
+                          <span title="Nonaktif" className="inline-flex shrink-0">
+                            <EyeOff size={14} className="text-gray-300" />
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <span className="text-[11px] font-bold text-green-700 bg-green-50 border border-green-100 px-2 py-0.5 rounded-md">
