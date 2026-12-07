@@ -46,6 +46,9 @@ function getTransporter() {
         host: process.env.SMTP_HOST,
         port,
         secure,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS,
@@ -97,7 +100,9 @@ async function sendOtpEmail(toEmail, otpCode, nama) {
     const subject = `[PP Al-Fatich] Kode Verifikasi Keamanan (OTP): ${otpCode}`;
     const html = buildOtpHtml(otpCode, nama);
     const transporter = getTransporter();
-    if (transporter) {
+    const allowDevOtp = process.env.ALLOW_DEV_OTP === 'true';
+    // Saat ALLOW_DEV_OTP=true (staging/dev), langsung gunakan mode dev-log bila SMTP tidak diset
+    if (transporter && !allowDevOtp) {
         try {
             await transporter.sendMail({
                 from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
@@ -113,8 +118,24 @@ async function sendOtpEmail(toEmail, otpCode, nama) {
             return { sent: false, channel: 'none' };
         }
     }
-    // Tanpa SMTP: hanya boleh "berhasil" di luar production.
-    if (process.env.NODE_ENV === 'production') {
+    // Jika SMTP dikonfigurasi di staging (ALLOW_DEV_OTP=true), coba kirim dulu; bila gagal/diblokir portnya, fallback ke dev-log
+    if (transporter && allowDevOtp) {
+        try {
+            await transporter.sendMail({
+                from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+                to: toEmail,
+                subject,
+                html,
+            });
+            console.log(`✅ OTP terkirim via SMTP ke ${toEmail}`);
+            return { sent: true, channel: 'smtp' };
+        }
+        catch (err) {
+            console.warn(`⚠️ SMTP gagal (${err.message}), fallback ke mode dev-log karena ALLOW_DEV_OTP=true.`);
+        }
+    }
+    // Tanpa SMTP (atau gagal di production): fail closed kecuali NODE_ENV !== 'production' atau ALLOW_DEV_OTP=true
+    if (process.env.NODE_ENV === 'production' && !allowDevOtp) {
         console.error(`❌ SMTP belum dikonfigurasi. OTP untuk ${toEmail} TIDAK terkirim. ` +
             'Isi SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS di .env.');
         return { sent: false, channel: 'none' };

@@ -14,10 +14,11 @@ const OTP_TTL_MS = 10 * 60 * 1000; // 10 menit
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_INVALID_MESSAGE = 'Kode OTP tidak valid atau telah kedaluwarsa';
 /**
- * Kode OTP boleh dibocorkan ke response HANYA di luar production DAN bila
- * diaktifkan secara eksplisit (ALLOW_DEV_OTP=true) saat SMTP belum dikonfigurasi.
+ * Kode OTP boleh dikirim ke response saat mode dev (NODE_ENV !== 'production')
+ * atau diaktifkan eksplisit via ALLOW_DEV_OTP=true (misal staging Railway sebelum pindah ke Hostinger).
+ * Di produksi resmi (Hostinger), pastikan NODE_ENV=production dan ALLOW_DEV_OTP=false (atau kosong).
  */
-const EXPOSE_DEV_OTP = process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_OTP === 'true';
+const EXPOSE_DEV_OTP = process.env.ALLOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production';
 // Fallback counter percobaan OTP di memori jika migrasi 016 (otp_attempts) belum dijalankan
 const memoryOtpAttempts = new Map();
 // Perbandingan waktu-konstan agar tidak bocor lewat timing

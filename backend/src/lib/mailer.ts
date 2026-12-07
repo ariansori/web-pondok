@@ -58,6 +58,9 @@ function getTransporter(): Transporter | null {
     host: process.env.SMTP_HOST,
     port,
     secure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: process.env.SMTP_USER as string,
       pass: process.env.SMTP_PASS as string,
@@ -118,7 +121,10 @@ export async function sendOtpEmail(
   const html = buildOtpHtml(otpCode, nama);
   const transporter = getTransporter();
 
-  if (transporter) {
+  const allowDevOtp = process.env.ALLOW_DEV_OTP === 'true';
+
+  // Saat ALLOW_DEV_OTP=true (staging/dev), langsung gunakan mode dev-log bila SMTP tidak diset
+  if (transporter && !allowDevOtp) {
     try {
       await transporter.sendMail({
         from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
@@ -134,8 +140,24 @@ export async function sendOtpEmail(
     }
   }
 
-  // Tanpa SMTP: hanya boleh "berhasil" di luar production.
-  if (process.env.NODE_ENV === 'production') {
+  // Jika SMTP dikonfigurasi di staging (ALLOW_DEV_OTP=true), coba kirim dulu; bila gagal/diblokir portnya, fallback ke dev-log
+  if (transporter && allowDevOtp) {
+    try {
+      await transporter.sendMail({
+        from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+        to: toEmail,
+        subject,
+        html,
+      });
+      console.log(`✅ OTP terkirim via SMTP ke ${toEmail}`);
+      return { sent: true, channel: 'smtp' };
+    } catch (err) {
+      console.warn(`⚠️ SMTP gagal (${(err as Error).message}), fallback ke mode dev-log karena ALLOW_DEV_OTP=true.`);
+    }
+  }
+
+  // Tanpa SMTP (atau gagal di production): fail closed kecuali NODE_ENV !== 'production' atau ALLOW_DEV_OTP=true
+  if (process.env.NODE_ENV === 'production' && !allowDevOtp) {
     console.error(
       `❌ SMTP belum dikonfigurasi. OTP untuk ${toEmail} TIDAK terkirim. ` +
         'Isi SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS di .env.',

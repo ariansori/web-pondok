@@ -17,8 +17,6 @@ import {
 import { loginAdmin, verifyOtpAdmin, resendOtpAdmin } from '@/lib/api';
 import { setStoredAuth, getStoredAuth, canAccessWebProfileAdmin } from '@/lib/auth';
 
-const IS_DEV = process.env.NODE_ENV === 'development';
-
 export default function AdminLoginPage() {
   const router = useRouter();
 
@@ -72,11 +70,11 @@ export default function AdminLoginPage() {
       }
       setMaskedEmail(res.maskedEmail || email);
       setOtpChallengeToken(typeof res.otpChallengeToken === 'string' ? res.otpChallengeToken : '');
-      if (IS_DEV && res.devOtp) setDevOtpHint(String(res.devOtp));
+      if (res.devOtp) setDevOtpHint(String(res.devOtp));
       setStep(2);
       setResendCooldown(60);
       setSuccessMsg(
-        IS_DEV && res.devOtp
+        res.devOtp
           ? 'Mode dev: SMTP belum dikonfigurasi, kode OTP ditampilkan di bawah.'
           : 'Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.'
       );
@@ -146,10 +144,10 @@ export default function AdminLoginPage() {
         email: email.trim(),
         ...(otpChallengeToken ? { otpChallengeToken } : {}),
       });
-      if (IS_DEV && res.devOtp) setDevOtpHint(String(res.devOtp));
+      if (res.devOtp) setDevOtpHint(String(res.devOtp));
       setResendCooldown(60);
       setSuccessMsg(
-        IS_DEV && res.devOtp
+        res.devOtp
           ? 'Kode verifikasi baru (mode dev):'
           : 'Kode verifikasi baru berhasil dikirimkan ke email Anda.'
       );
@@ -202,7 +200,7 @@ export default function AdminLoginPage() {
               <CheckCircle2 size={16} className="flex-shrink-0 mt-0.5 text-green-600" />
               <div>
                 <span>{successMsg}</span>
-                {IS_DEV && devOtpHint && (
+                {devOtpHint && (
                   <div className="mt-2 font-mono font-bold bg-white px-2 py-1 rounded border border-green-300 text-green-900 inline-block">
                     KODE OTP: {devOtpHint}
                   </div>
