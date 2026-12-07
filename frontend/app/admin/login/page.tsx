@@ -3,24 +3,21 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  ShieldCheck, 
-  Mail, 
-  Lock, 
-  KeyRound, 
-  ArrowRight, 
-  ArrowLeft, 
-  Sparkles, 
-  Eye, 
-  EyeOff, 
-  RefreshCw, 
+import {
+  Mail,
+  Lock,
+  KeyRound,
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
   AlertCircle,
   CheckCircle2,
-  HelpCircle,
-  UserCheck
 } from 'lucide-react';
 import { loginAdmin, verifyOtpAdmin, resendOtpAdmin } from '@/lib/api';
-import { setStoredAuth, getStoredAuth } from '@/lib/auth';
+import { setStoredAuth, getStoredAuth, canAccessWebProfileAdmin } from '@/lib/auth';
+
+const IS_DEV = process.env.NODE_ENV === 'development';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -33,6 +30,7 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState('');
+  const [otpChallengeToken, setOtpChallengeToken] = useState('');
 
   // UI / Status State
   const [loading, setLoading] = useState(false);
@@ -43,9 +41,8 @@ export default function AdminLoginPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
-    // If already logged in, redirect to /admin dashboard
     const current = getStoredAuth();
-    if (current && current.token) {
+    if (canAccessWebProfileAdmin(current)) {
       router.push('/admin');
     }
   }, [router]);
@@ -57,18 +54,6 @@ export default function AdminLoginPage() {
     }
   }, [resendCooldown]);
 
-  // Quick fill helper for testing
-  const handleQuickFill = (role: 'superadmin' | 'admin') => {
-    if (role === 'superadmin') {
-      setEmail('pondokputraaf@gmail.com');
-      setPassword('@Alfatich1989.');
-    } else {
-      setEmail('admin@alfatich.ponpes.id');
-      setPassword('@Alfatich1989.');
-    }
-    setErrorMsg('');
-  };
-
   // Step 1: Submit Email & Password
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,54 +61,34 @@ export default function AdminLoginPage() {
 
     setLoading(true);
     setErrorMsg('');
+    setSuccessMsg('');
+    setDevOtpHint('');
 
     try {
       const res = await loginAdmin({ email: email.trim(), password });
-      if (res.requireOtp) {
-        setMaskedEmail(res.maskedEmail || email);
-        if (res.devOtp) setDevOtpHint(res.devOtp);
-        setStep(2);
-        setResendCooldown(60);
-        setSuccessMsg(
-          res.devOtp
-            ? 'Mode dev: SMTP belum dikonfigurasi, kode OTP ditampilkan di bawah.'
-            : 'Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.'
-        );
-      } else if (res.token && res.user) {
-        if (res.user.role === 'admin_psmb') {
-          setErrorMsg('Akun ini khusus untuk Admin PSMB. Silakan login melalui portal Admin PSMB.');
-          return;
-        }
-        // Direct login if 2FA disabled
-        setStoredAuth({ ...res.user, token: res.token });
-        router.push('/admin');
+      if (!res?.requireOtp) {
+        setErrorMsg('Server tidak mendukung verifikasi 2FA. Hubungi Super Admin.');
+        return;
       }
-    } catch (err: any) {
-      // Simulator offline HANYA saat backend benar-benar tidak terjangkau.
-      // Kalau backend menjawab (mis. 502 SMTP gagal), tampilkan pesannya apa adanya
-      // supaya masalah konfigurasi email tidak tersamar jadi "simulasi".
-      const isNetworkError = !err?.response;
-
-      if (isNetworkError && email.trim().toLowerCase() === 'pondokputraaf@gmail.com' && password === '@Alfatich1989.') {
-        const mockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setMaskedEmail('pon***f@gmail.com');
-        setDevOtpHint(mockOtp);
-        setStep(2);
-        setResendCooldown(60);
-        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi Anda:');
-      } else if (isNetworkError && email.trim().toLowerCase() === 'admin@alfatich.ponpes.id' && password === '@Alfatich1989.') {
-        const mockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setMaskedEmail('adm***n@alfatich.ponpes.id');
-        setDevOtpHint(mockOtp);
-        setStep(2);
-        setResendCooldown(60);
-        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi Anda:');
-      } else {
-        setErrorMsg(
-          err?.response?.data?.message ||
-            'Email atau kata sandi tidak sesuai. Silakan periksa kembali.'
-        );
-      }
+      setMaskedEmail(res.maskedEmail || email);
+      setOtpChallengeToken(typeof res.otpChallengeToken === 'string' ? res.otpChallengeToken : '');
+      if (IS_DEV && res.devOtp) setDevOtpHint(String(res.devOtp));
+      setStep(2);
+      setResendCooldown(60);
+      setSuccessMsg(
+        IS_DEV && res.devOtp
+          ? 'Mode dev: SMTP belum dikonfigurasi, kode OTP ditampilkan di bawah.'
+          : 'Kode verifikasi keamanan (OTP) 6-digit telah dikirim ke email aktif Anda.'
+      );
+    } catch (err: unknown) {
+      const message =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err &&
+        typeof (err as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+          ? (err as { response: { data: { message: string } } }).response.data.message
+          : 'Gagal terhubung ke server atau kredensial tidak sesuai.';
+      setErrorMsg(message);
     } finally {
       setLoading(false);
     }
@@ -141,19 +106,31 @@ export default function AdminLoginPage() {
     setErrorMsg('');
 
     try {
-      const res = await verifyOtpAdmin({ email: email.trim(), otp: otp.trim() });
+      const res = await verifyOtpAdmin({
+        email: email.trim(),
+        otp: otp.trim(),
+        ...(otpChallengeToken ? { otpChallengeToken } : {}),
+      });
       if (res.token && res.user) {
         if (res.user.role === 'admin_psmb') {
           setErrorMsg('Akun ini khusus untuk Admin PSMB. Silakan login melalui portal Admin PSMB.');
           setStep(1);
           setOtp('');
+          setOtpChallengeToken('');
           return;
         }
         setStoredAuth({ ...res.user, token: res.token });
         router.push('/admin');
       }
-    } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || 'Kode OTP tidak sesuai atau telah kedaluwarsa.');
+    } catch (err: unknown) {
+      const message =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err &&
+        typeof (err as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+          ? (err as { response: { data: { message: string } } }).response.data.message
+          : 'Kode OTP tidak sesuai atau telah kedaluwarsa.';
+      setErrorMsg(message);
     } finally {
       setLoading(false);
     }
@@ -165,20 +142,26 @@ export default function AdminLoginPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await resendOtpAdmin({ email: email.trim() });
-      if (res.devOtp) setDevOtpHint(res.devOtp);
+      const res = await resendOtpAdmin({
+        email: email.trim(),
+        ...(otpChallengeToken ? { otpChallengeToken } : {}),
+      });
+      if (IS_DEV && res.devOtp) setDevOtpHint(String(res.devOtp));
       setResendCooldown(60);
-      setSuccessMsg(res.devOtp ? 'Kode verifikasi baru (mode dev):' : 'Kode verifikasi baru berhasil dikirimkan ke email Anda.');
-    } catch (err: any) {
-      // Hanya simulasikan bila backend memang tidak terjangkau.
-      if (!err?.response) {
-        const newMockOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setDevOtpHint(newMockOtp);
-        setResendCooldown(60);
-        setSuccessMsg('Simulasi Offline: backend tidak terjangkau. Kode OTP simulasi baru Anda:');
-      } else {
-        setErrorMsg(err?.response?.data?.message || 'Gagal mengirim ulang kode verifikasi.');
-      }
+      setSuccessMsg(
+        IS_DEV && res.devOtp
+          ? 'Kode verifikasi baru (mode dev):'
+          : 'Kode verifikasi baru berhasil dikirimkan ke email Anda.'
+      );
+    } catch (err: unknown) {
+      const message =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err &&
+        typeof (err as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+          ? (err as { response: { data: { message: string } } }).response.data.message
+          : 'Gagal mengirim ulang kode verifikasi.';
+      setErrorMsg(message);
     } finally {
       setLoading(false);
     }
@@ -219,7 +202,7 @@ export default function AdminLoginPage() {
               <CheckCircle2 size={16} className="flex-shrink-0 mt-0.5 text-green-600" />
               <div>
                 <span>{successMsg}</span>
-                {devOtpHint && (
+                {IS_DEV && devOtpHint && (
                   <div className="mt-2 font-mono font-bold bg-white px-2 py-1 rounded border border-green-300 text-green-900 inline-block">
                     KODE OTP: {devOtpHint}
                   </div>
@@ -241,7 +224,7 @@ export default function AdminLoginPage() {
                   required
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="pondokputraaf@gmail.com"
+                  placeholder="admin@alfatich.ponpes.id"
                   className="w-full px-4 py-3 rounded-2xl border border-gray-200 text-sm focus:outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100 transition-all font-medium"
                 />
               </div>
@@ -284,31 +267,6 @@ export default function AdminLoginPage() {
                 {loading ? 'Memverifikasi...' : 'Lanjut Verifikasi OTP'}
                 <ArrowRight size={16} />
               </button>
-
-              {/* Quick Fill Demo Shortcuts */}
-              <div className="pt-4 border-t border-gray-100 space-y-2">
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider text-center">
-                  Opsi Akun Default (1-Klik):
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickFill('superadmin')}
-                    className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <ShieldCheck size={14} className="text-amber-700" />
-                    Super Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickFill('admin')}
-                    className="px-3 py-2 bg-green-50 hover:bg-green-100 text-green-900 border border-green-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <UserCheck size={14} className="text-green-700" />
-                    Admin Konten
-                  </button>
-                </div>
-              </div>
             </form>
           ) : (
             /* ── STEP 2: 2FA Email OTP Verification Form ── */

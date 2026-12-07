@@ -30,7 +30,8 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { getStoredAuth, clearStoredAuth, isSuperAdmin, canAccessWebProfileAdmin } from '@/lib/auth';
+import { getStoredAuth, setStoredAuth, clearStoredAuth, isSuperAdmin, canAccessWebProfileAdmin, type AdminUser } from '@/lib/auth';
+import { getMe, logoutAdmin } from '@/lib/api';
 
 const NAV_GROUPS: {
   title: string;
@@ -99,7 +100,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const mounted = useMounted();
   const isLoginPage = pathname === '/admin/login';
 
-  const user = mounted && !isLoginPage ? getStoredAuth() : null;
+  const storedUser = mounted && !isLoginPage ? getStoredAuth() : null;
+  const [verifiedUser, setVerifiedUser] = useState<AdminUser | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+
+  const user = verifiedUser ?? storedUser;
   const hasSession = canAccessWebProfileAdmin(user);
 
   const toggleCollapse = () => {
@@ -111,16 +116,65 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setTooltip(null);
   };
 
+  // Verifikasi sesi secara live ke /api/auth/me dan sinkronkan logout lintas-tab
   useEffect(() => {
     if (!mounted || isLoginPage) return;
-    if (!hasSession) router.replace('/admin/login');
-  }, [mounted, isLoginPage, hasSession, router]);
+
+    const current = getStoredAuth();
+    if (!canAccessWebProfileAdmin(current)) {
+      clearStoredAuth();
+      router.replace('/admin/login');
+      return;
+    }
+
+    let cancelled = false;
+    getMe()
+      .then((res) => {
+        if (cancelled) return;
+        const liveUser = res?.user as AdminUser | undefined;
+        if (!liveUser || (liveUser.role !== 'superadmin' && liveUser.role !== 'admin')) {
+          clearStoredAuth();
+          setVerifiedUser(null);
+          router.replace('/admin/login');
+          return;
+        }
+        const merged: AdminUser = { ...liveUser, token: current!.token };
+        setStoredAuth(merged);
+        setVerifiedUser(merged);
+        setSessionChecked(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearStoredAuth();
+        setVerifiedUser(null);
+        router.replace('/admin/login');
+      });
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'alfatich_admin_auth' && !e.newValue) {
+        setVerifiedUser(null);
+        router.replace('/admin/login');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [mounted, isLoginPage, router]);
 
   // Close mobile drawer on route change
   const closeMobileOnNav = () => setMobileOpen(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin();
+    } catch {
+      // Tetap bersihkan sesi lokal walau server sudah menolak token
+    }
     clearStoredAuth();
+    setVerifiedUser(null);
     router.replace('/admin/login');
   };
 
@@ -128,7 +182,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return <>{children}</>;
   }
 
-  if (!mounted || !hasSession) {
+  if (!mounted || !hasSession || !sessionChecked) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-sm text-[#52665A]">

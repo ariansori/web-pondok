@@ -18,7 +18,8 @@ import {
   AlertCircle,
   Key,
 } from 'lucide-react';
-import { fetchUsers, createUser, updateUser, deleteUser } from '@/lib/api';
+import toast from 'react-hot-toast';
+import { fetchUsers, createUser, updateUser, deleteUser, getErrorMessage } from '@/lib/api';
 import { getStoredAuth, isSuperAdmin } from '@/lib/auth';
 
 interface AdminUser {
@@ -32,31 +33,8 @@ interface AdminUser {
   created_at?: string;
 }
 
-const FALLBACK_USERS: AdminUser[] = [
-  {
-    id: 1,
-    nama: 'Super Admin Al-Fatich',
-    email: 'pondokputraaf@gmail.com',
-    role: 'superadmin',
-    email_verified: true,
-    two_factor_enabled: true,
-    aktif: true,
-    created_at: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: 2,
-    nama: 'Admin Redaksi Konten',
-    email: 'admin@alfatich.ponpes.id',
-    role: 'admin',
-    email_verified: true,
-    two_factor_enabled: true,
-    aktif: true,
-    created_at: '2026-01-15T08:30:00Z',
-  },
-];
-
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>(FALLBACK_USERS);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
@@ -75,13 +53,19 @@ export default function AdminUsersPage() {
   const currentUser = getStoredAuth();
   const isSuper = isSuperAdmin(currentUser || undefined);
 
+  const reloadUsers = async () => {
+    try {
+      const data = await fetchUsers();
+      setUsers(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal memuat daftar pengguna'));
+    }
+  };
+
   useEffect(() => {
-    fetchUsers()
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) setUsers(data);
-      })
-      .catch(() => {});
-  }, []);
+    if (!isSuper) return;
+    void reloadUsers();
+  }, [isSuper]);
 
   const handleOpenCreate = () => {
     setEditingUser(null);
@@ -98,56 +82,64 @@ export default function AdminUsersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    if (editingUser) {
-      try {
+    try {
+      if (editingUser) {
         await updateUser(editingUser.id, { nama: formData.nama, role: formData.role });
-      } catch {}
-      setUsers(prev =>
-        prev.map(u => u.id === editingUser.id ? { ...u, nama: formData.nama, role: formData.role } : u)
-      );
-    } else {
-      if (!formData.password) { setLoading(false); return; }
-      let newUser: AdminUser = {
-        id: Date.now(),
-        nama: formData.nama,
-        email: formData.email,
-        role: formData.role,
-        email_verified: true,
-        two_factor_enabled: true,
-        aktif: true,
-        created_at: new Date().toISOString(),
-      };
-      try {
-        const res = await createUser(formData);
-        if (res?.data?.id) newUser = { ...newUser, id: res.data.id };
-      } catch {}
-      setUsers(prev => [newUser, ...prev]);
+        toast.success('Data admin berhasil diperbarui');
+      } else {
+        if (!formData.password) {
+          toast.error('Kata sandi wajib diisi');
+          return;
+        }
+        await createUser(formData);
+        toast.success('Akun admin baru berhasil dibuat');
+      }
+      await reloadUsers();
+      setModalOpen(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyimpan data pengguna'));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-    setModalOpen(false);
   };
 
   const handleToggleStatus = async (user: AdminUser) => {
     const newStatus = !Boolean(user.aktif);
-    try { await updateUser(user.id, { aktif: newStatus }); } catch {}
-    setUsers(prev => prev.map(u => u.id === user.id ? { ...u, aktif: newStatus } : u));
+    try {
+      await updateUser(user.id, { aktif: newStatus });
+      toast.success(newStatus ? 'Akun diaktifkan' : 'Akun dinonaktifkan');
+      await reloadUsers();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal mengubah status akun'));
+    }
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetPassUser || !newPassword) return;
     setLoading(true);
-    try { await updateUser(resetPassUser.id, { password: newPassword }); } catch {}
-    setLoading(false);
-    setResetPassUser(null);
-    setNewPassword('');
+    try {
+      await updateUser(resetPassUser.id, { password: newPassword });
+      toast.success('Kata sandi berhasil diperbarui dan sesi lama dicabut');
+      setResetPassUser(null);
+      setNewPassword('');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal memperbarui kata sandi'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = async (user: AdminUser) => {
     if (user.id === 1) { alert('Akun Superadmin Utama tidak dapat dihapus.'); return; }
     if (!confirm(`Hapus akun "${user.nama}" secara permanen?`)) return;
-    try { await deleteUser(user.id); } catch {}
-    setUsers(prev => prev.filter(u => u.id !== user.id));
+    try {
+      await deleteUser(user.id);
+      toast.success('Akun pengguna berhasil dihapus');
+      await reloadUsers();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menghapus akun pengguna'));
+    }
   };
 
   const filtered = users.filter(u =>

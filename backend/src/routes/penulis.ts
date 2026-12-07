@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requireAdmin } from '../middleware/auth';
+import { fail, parseId, isSafeAssetUrl } from '../lib/validate';
 
 const router = Router();
 
@@ -25,9 +26,13 @@ router.post(
   '/',
   ...requireAdmin,
   asyncHandler(async (req: Request, res: Response) => {
-    const { nama, peran, bio, foto_url } = req.body;
-    if (!nama || !nama.trim()) {
-      res.status(400).json({ success: false, message: 'Nama penulis wajib diisi' });
+    const { nama, peran, bio, foto_url } = req.body ?? {};
+    if (!nama || typeof nama !== 'string' || !nama.trim()) {
+      fail(res, 400, 'Nama penulis wajib diisi');
+      return;
+    }
+    if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+      fail(res, 400, 'URL foto penulis tidak valid');
       return;
     }
 
@@ -36,14 +41,14 @@ router.post(
         'INSERT INTO penulis (nama, peran, bio, foto_url) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE peran = VALUES(peran), bio = VALUES(bio), foto_url = VALUES(foto_url)',
         [nama.trim(), peran || 'Dewan Asatidz & Pengajar', bio || null, foto_url || null]
       );
-      const insertId = (result as any).insertId;
+      const insertId = (result as { insertId: number }).insertId;
       res.status(201).json({
         success: true,
         message: 'Penulis berhasil ditambahkan',
         data: { id: insertId, nama: nama.trim(), peran, bio, foto_url },
       });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message || 'Gagal menyimpan penulis' });
+    } catch (err: unknown) {
+      fail(res, 400, (err as Error).message || 'Gagal menyimpan penulis');
     }
   })
 );
@@ -53,11 +58,19 @@ router.put(
   '/:id',
   ...requireAdmin,
   asyncHandler(async (req: Request, res: Response) => {
-    const id = Number(req.params.id);
-    const { nama, peran, bio, foto_url } = req.body;
+    const id = parseId(req.params.id);
+    if (!id) {
+      fail(res, 400, 'ID penulis tidak valid');
+      return;
+    }
+    const { nama, peran, bio, foto_url } = req.body ?? {};
 
-    if (!nama || !nama.trim()) {
-      res.status(400).json({ success: false, message: 'Nama penulis wajib diisi' });
+    if (!nama || typeof nama !== 'string' || !nama.trim()) {
+      fail(res, 400, 'Nama penulis wajib diisi');
+      return;
+    }
+    if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+      fail(res, 400, 'URL foto penulis tidak valid');
       return;
     }
 

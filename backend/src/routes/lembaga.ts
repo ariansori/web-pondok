@@ -1,18 +1,21 @@
 import { Router } from 'express';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
-import { requireAdmin } from '../middleware/auth';
+import { requireAdmin, authenticateBearerHeader } from '../middleware/auth';
 import { text, fail } from '../lib/validate';
 
 const router = Router();
 
-// GET /api/lembaga — publik + admin (admin lihat semua termasuk non-aktif)
+// GET /api/lembaga — publik (aktif saja) + admin terautentikasi (semua termasuk non-aktif)
 router.get('/', asyncHandler(async (req, res) => {
   const { kategori, admin } = req.query;
-  let query = admin === 'true' ? 'SELECT * FROM lembaga' : 'SELECT * FROM lembaga WHERE aktif = TRUE';
+  const authUser = admin === 'true' ? await authenticateBearerHeader(req.headers.authorization) : null;
+  const includeInactive = Boolean(authUser && (authUser.role === 'admin' || authUser.role === 'superadmin'));
+
+  let query = includeInactive ? 'SELECT * FROM lembaga' : 'SELECT * FROM lembaga WHERE aktif = TRUE';
   const params: string[] = [];
   if (kategori && (kategori === 'dloruriyat' || kategori === 'hajiyat')) {
-    query += admin === 'true' ? ' WHERE kategori = ?' : ' AND kategori = ?';
+    query += includeInactive ? ' WHERE kategori = ?' : ' AND kategori = ?';
     params.push(kategori as string);
   }
   query += ' ORDER BY sort_order ASC, id ASC';

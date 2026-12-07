@@ -36,11 +36,20 @@ const UPLOADS_DIR = process.env.UPLOAD_DIR
   : path.resolve(__dirname, '../uploads');
 
 // ── Security & Performance Middleware ──
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(compression() as any);
-app.use(morgan('dev'));
+
+// Di production, log tanpa query string agar tidak membocorkan parameter sensitif
+morgan.token('path-only', (req) => (req.url || '').split('?')[0]);
+app.use(
+  IS_PRODUCTION
+    ? morgan(':remote-addr :method :path-only :status :response-time ms')
+    : morgan('dev'),
+);
 
 // ── CORS ──
 const parseOrigins = (value?: string): string[] =>
@@ -49,17 +58,23 @@ const parseOrigins = (value?: string): string[] =>
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+const devOrigins = IS_PRODUCTION
+  ? []
+  : [
+      'http://localhost:3500',
+      'http://127.0.0.1:3500',
+      'http://localhost:3501',
+      'http://127.0.0.1:3501',
+      'http://localhost:3000',
+      'http://localhost:3001',
+    ];
+
 const allowedOrigins = Array.from(
   new Set([
     ...parseOrigins(FRONTEND_URL),
     ...parseOrigins(PSMB_FRONTEND_URL),
-    'http://localhost:3500',
-    'http://127.0.0.1:3500',
-    'http://localhost:3501',
-    'http://127.0.0.1:3501',
-    'http://localhost:3000',
-    'http://localhost:3001',
-  ])
+    ...devOrigins,
+  ]),
 );
 
 app.use(cors({
@@ -74,7 +89,19 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Static Files (uploads) ──
-app.use('/uploads', express.static(UPLOADS_DIR));
+app.use(
+  '/uploads',
+  express.static(UPLOADS_DIR, {
+    dotfiles: 'deny',
+    setHeaders: (res, filePath) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      // Sandbox konten non-gambar (mis. PDF) agar tidak bisa mengeksekusi skrip di origin API
+      if (!/\.(jpe?g|png|webp|gif)$/i.test(filePath)) {
+        res.setHeader('Content-Security-Policy', 'sandbox');
+      }
+    },
+  }),
+);
 
 // ── Health Check ──
 app.get('/health', (_req, res) => {

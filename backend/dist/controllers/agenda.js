@@ -67,6 +67,11 @@ exports.createAgenda = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         (0, validate_1.fail)(res, 400, 'Status tidak valid');
         return;
     }
+    const gambarUrl = (0, validate_1.text)(body.gambar_url, 500) || null;
+    if (gambarUrl && !(0, validate_1.isSafeAssetUrl)(gambarUrl)) {
+        (0, validate_1.fail)(res, 400, 'URL gambar agenda tidak valid');
+        return;
+    }
     const [result] = await connection_1.default.query(`INSERT INTO agenda (judul, deskripsi, tanggal_mulai, tanggal_selesai, lokasi, kategori, status, gambar_url)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
         judul,
@@ -76,7 +81,7 @@ exports.createAgenda = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         (0, validate_1.text)(body.lokasi, 200),
         (0, validate_1.text)(body.kategori, 50) || 'Umum',
         status,
-        (0, validate_1.text)(body.gambar_url, 500) || null,
+        gambarUrl,
     ]);
     res.status(201).json({ success: true, message: 'Agenda berhasil ditambahkan', data: { id: result.insertId } });
 });
@@ -97,6 +102,10 @@ exports.updateAgenda = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         const value = (0, validate_1.text)(body[name], max);
         if (name === 'judul' && !value) {
             (0, validate_1.fail)(res, 400, 'Judul tidak boleh kosong');
+            return;
+        }
+        if (name === 'gambar_url' && value && !(0, validate_1.isSafeAssetUrl)(value)) {
+            (0, validate_1.fail)(res, 400, 'URL gambar agenda tidak valid');
             return;
         }
         fields.push(`${name} = ?`);

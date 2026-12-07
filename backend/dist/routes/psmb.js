@@ -30,7 +30,7 @@ router.patch('/admin/payments/:registrationId', ...auth_1.requirePsmbAdmin, psmb
 router.get('/admin/periods', ...auth_1.requirePsmbAdmin, psmbCms_1.listPeriods);
 router.post('/admin/periods', ...auth_1.requirePsmbAdmin, psmbCms_1.createPeriod);
 router.put('/admin/periods/:id', ...auth_1.requirePsmbAdmin, psmbCms_1.updatePeriod);
-router.delete('/admin/periods/:id', ...auth_1.requirePsmbAdmin, psmbCms_1.deletePeriod);
+router.delete('/admin/periods/:id', ...auth_1.requireSuperAdmin, psmbCms_1.deletePeriod);
 router.get('/admin/cms', ...auth_1.requirePsmbAdmin, psmbCms_1.getPsmbCms);
 router.put('/admin/cms', ...auth_1.requirePsmbAdmin, psmbCms_1.updatePsmbCms);
 router.post('/admin/cms/upload', ...auth_1.requirePsmbAdmin, psmbCms_1.uploadPsmbCmsMedia);

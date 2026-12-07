@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   ChevronRight
 } from 'lucide-react';
-import { fetchProfil, getMediaUrl, DynamicRecord } from '@/lib/api';
+import { fetchProfil, getMediaUrl, getSafeExternalUrl, getSafeGoogleMapsEmbedUrl, DynamicRecord } from '@/lib/api';
 
 const DEFAULT_KONTAK = {
   nama_pesantren: 'Pondok Pesantren Salafi Al-Fatich',
@@ -447,7 +447,7 @@ export default function KontakPage() {
                   Peta Lokasi Interaktif
                 </h3>
                 <a
-                  href={data.google_maps_url || DEFAULT_KONTAK.google_maps_url}
+                  href={getSafeExternalUrl(data.google_maps_url, DEFAULT_KONTAK.google_maps_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline flex items-center gap-1"
@@ -458,11 +458,12 @@ export default function KontakPage() {
 
               <div className="w-full h-64 sm:h-72 rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 relative shadow-inner">
                 <iframe
-                  src={data.google_maps_embed || DEFAULT_KONTAK.google_maps_embed}
+                  src={getSafeGoogleMapsEmbedUrl(data.google_maps_embed, DEFAULT_KONTAK.google_maps_embed)}
                   title="Peta Lokasi Pondok Pesantren Al-Fatich Surabaya"
                   className="w-full h-full border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
+                  sandbox="allow-scripts allow-same-origin allow-popups"
                 />
               </div>
 

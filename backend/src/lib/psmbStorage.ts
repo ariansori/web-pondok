@@ -30,7 +30,7 @@ const storage = multer.diskStorage({
     cb(null, PSMB_PRIVATE_DIR);
   },
   filename: (_req, file, cb) => {
-    const ext = ALLOWED_MIMES[file.mimetype] || path.extname(file.originalname).toLowerCase() || '.bin';
+    const ext = ALLOWED_MIMES[file.mimetype] || '.bin';
     const randomName = `${Date.now()}-${crypto.randomUUID()}${ext}`;
     cb(null, randomName);
   },
@@ -61,7 +61,8 @@ export function resolvePrivateFile(storedFilename: string | null | undefined): s
   if (!storedFilename) return null;
   const safeName = path.basename(storedFilename);
   const fullPath = path.resolve(PSMB_PRIVATE_DIR, safeName);
-  if (!fullPath.startsWith(PSMB_PRIVATE_DIR)) return null;
+  const rootWithSep = PSMB_PRIVATE_DIR.endsWith(path.sep) ? PSMB_PRIVATE_DIR : `${PSMB_PRIVATE_DIR}${path.sep}`;
+  if (!fullPath.startsWith(rootWithSep)) return null;
   return fullPath;
 }
 
@@ -78,12 +79,13 @@ export function removePrivateFile(storedFilename: string | null | undefined): vo
   }
 }
 
-/** Generate kode akses 6 karakter (tanpa huruf ambigu I/O/0/1) untuk tracking & upload susulan. */
+/** Generate kode akses 10 karakter (tanpa huruf ambigu I/O/0/1; ~50-bit entropi) untuk tracking & upload susulan. */
 export function generateAccessCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.randomBytes(6);
+  const length = 10;
+  const bytes = crypto.randomBytes(length);
   let code = '';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < length; i++) {
     code += chars[bytes[i] % chars.length];
   }
   return code;

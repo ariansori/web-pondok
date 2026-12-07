@@ -11,6 +11,11 @@ export declare const ROLES: {
     readonly ADMIN_PSMB: "admin_psmb";
 };
 export type Role = (typeof ROLES)[keyof typeof ROLES];
+/**
+ * Verifikasi Bearer JWT terhadap database secara langsung:
+ * memastikan akun masih aktif, role mutakhir, dan token_version belum direvokasi.
+ */
+export declare function authenticateBearerHeader(authHeader?: string): Promise<TokenPayload | null>;
 export declare const requireAuth: (req: Request, res: Response, next: NextFunction) => void;
 /** Batasi ke role tertentu. Pakai setelah requireAuth. */
 export declare const requireRole: (...roles: string[]) => (req: Request, res: Response, next: NextFunction) => void;

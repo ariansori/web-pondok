@@ -7,6 +7,27 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
 import { text, isOneOf, fail, parseId } from '../lib/validate';
+import { validateUploadedFileMagic, type AllowedImageOrPdfMime } from '../lib/fileMagic';
+
+const CMS_ALLOWED_MAGIC_MIMES: readonly AllowedImageOrPdfMime[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+];
+
+function isSafeCmsAssetUrl(raw: string): boolean {
+  const val = raw.trim();
+  if (!val) return true;
+  if (val.startsWith('//')) return false;
+  if (val.startsWith('/uploads/') || val.startsWith('/images/')) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 const JENJANG_LIST = ['RA', 'MI', 'MTs', 'MA', 'MADIN', 'MQ'] as const;
 const FEE_PROGRAMS = ['reguler', 'terpadu', 'mukim_pesantren', 'semua'] as const;
@@ -73,7 +94,7 @@ const cmsUploadStorage = multer.diskStorage({
     cb(null, PSMB_PUBLIC_MEDIA_DIR);
   },
   filename: (_req, file, cb) => {
-    const ext = CMS_ALLOWED_MIMES[file.mimetype] || path.extname(file.originalname).toLowerCase() || '.bin';
+    const ext = CMS_ALLOWED_MIMES[file.mimetype] || '.bin';
     cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
   },
 });
@@ -376,9 +397,29 @@ export const updatePsmbCms = asyncHandler(async (req: Request, res: Response) =>
       ? body.settings
       : body;
 
+  const URL_CMS_KEYS = new Set(['brosur_url', 'brochure_url', 'hero_image_url']);
+
   for (const [key, value] of Object.entries(updates)) {
     const cleanKey = text(key, 100);
     if (!cleanKey || value === undefined) continue;
+
+    // Validasi URL pada field media CMS agar menolak javascript:, data:, dan protocol-relative //
+    if (URL_CMS_KEYS.has(cleanKey) && typeof value === 'string' && !isSafeCmsAssetUrl(value)) {
+      fail(res, 400, `URL pada "${cleanKey}" tidak valid (hanya http/https atau path /uploads/)`);
+      return;
+    }
+    if (cleanKey === 'lembaga_items' && Array.isArray(value)) {
+      for (const item of value) {
+        if (item && typeof item === 'object') {
+          const pamflet = (item as Record<string, unknown>).pamflet_url;
+          if (typeof pamflet === 'string' && !isSafeCmsAssetUrl(pamflet)) {
+            fail(res, 400, 'URL pamflet lembaga tidak valid (hanya http/https atau path /uploads/)');
+            return;
+          }
+        }
+      }
+    }
+
     const serialized =
       value === null
         ? ''
@@ -414,13 +455,42 @@ export const uploadPsmbCmsMedia = (req: Request, res: Response): void => {
       return;
     }
 
+    const detected = validateUploadedFileMagic(req.file.path, CMS_ALLOWED_MAGIC_MIMES);
+    if (!detected) {
+      try {
+        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      } catch {
+        // ignore
+      }
+      fail(res, 400, 'Isi media CMS tidak cocok dengan format JPG, PNG, WEBP, atau PDF yang valid');
+      return;
+    }
+
+    let finalFilename = req.file.filename;
+    const currentExt = path.extname(finalFilename).toLowerCase();
+    if (currentExt !== detected.ext) {
+      const renamed = `${finalFilename.slice(0, currentExt ? -currentExt.length : undefined)}${detected.ext}`;
+      try {
+        fs.renameSync(req.file.path, path.join(PSMB_PUBLIC_MEDIA_DIR, renamed));
+        finalFilename = renamed;
+      } catch {
+        try {
+          if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        } catch {
+          // ignore
+        }
+        fail(res, 500, 'Gagal memproses file media CMS');
+        return;
+      }
+    }
+
     res.json({
       success: true,
       message: 'Media CMS berhasil diunggah',
       data: {
-        url: `/uploads/psmb/${req.file.filename}`,
-        filename: req.file.filename,
-        mimetype: req.file.mimetype,
+        url: `/uploads/psmb/${finalFilename}`,
+        filename: finalFilename,
+        mimetype: detected.mime,
         size: req.file.size,
       },
     });

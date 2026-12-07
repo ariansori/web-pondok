@@ -36,7 +36,7 @@ const storage = multer_1.default.diskStorage({
         cb(null, exports.PSMB_PRIVATE_DIR);
     },
     filename: (_req, file, cb) => {
-        const ext = ALLOWED_MIMES[file.mimetype] || path_1.default.extname(file.originalname).toLowerCase() || '.bin';
+        const ext = ALLOWED_MIMES[file.mimetype] || '.bin';
         const randomName = `${Date.now()}-${crypto_1.default.randomUUID()}${ext}`;
         cb(null, randomName);
     },
@@ -62,7 +62,8 @@ function resolvePrivateFile(storedFilename) {
         return null;
     const safeName = path_1.default.basename(storedFilename);
     const fullPath = path_1.default.resolve(exports.PSMB_PRIVATE_DIR, safeName);
-    if (!fullPath.startsWith(exports.PSMB_PRIVATE_DIR))
+    const rootWithSep = exports.PSMB_PRIVATE_DIR.endsWith(path_1.default.sep) ? exports.PSMB_PRIVATE_DIR : `${exports.PSMB_PRIVATE_DIR}${path_1.default.sep}`;
+    if (!fullPath.startsWith(rootWithSep))
         return null;
     return fullPath;
 }
@@ -80,12 +81,13 @@ function removePrivateFile(storedFilename) {
         // Abaikan error IO saat cleanup agar tidak menggagalkan transaksi utama
     }
 }
-/** Generate kode akses 6 karakter (tanpa huruf ambigu I/O/0/1) untuk tracking & upload susulan. */
+/** Generate kode akses 10 karakter (tanpa huruf ambigu I/O/0/1; ~50-bit entropi) untuk tracking & upload susulan. */
 function generateAccessCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const bytes = crypto_1.default.randomBytes(6);
+    const length = 10;
+    const bytes = crypto_1.default.randomBytes(length);
     let code = '';
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < length; i++) {
         code += chars[bytes[i] % chars.length];
     }
     return code;

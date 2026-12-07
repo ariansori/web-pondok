@@ -36,25 +36,35 @@ const UPLOADS_DIR = process.env.UPLOAD_DIR
     ? path_1.default.resolve(process.env.UPLOAD_DIR)
     : path_1.default.resolve(__dirname, '../uploads');
 // ── Security & Performance Middleware ──
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 app.use((0, helmet_1.default)({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use((0, compression_1.default)());
-app.use((0, morgan_1.default)('dev'));
+// Di production, log tanpa query string agar tidak membocorkan parameter sensitif
+morgan_1.default.token('path-only', (req) => (req.url || '').split('?')[0]);
+app.use(IS_PRODUCTION
+    ? (0, morgan_1.default)(':remote-addr :method :path-only :status :response-time ms')
+    : (0, morgan_1.default)('dev'));
 // ── CORS ──
 const parseOrigins = (value) => (value || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+const devOrigins = IS_PRODUCTION
+    ? []
+    : [
+        'http://localhost:3500',
+        'http://127.0.0.1:3500',
+        'http://localhost:3501',
+        'http://127.0.0.1:3501',
+        'http://localhost:3000',
+        'http://localhost:3001',
+    ];
 const allowedOrigins = Array.from(new Set([
     ...parseOrigins(FRONTEND_URL),
     ...parseOrigins(PSMB_FRONTEND_URL),
-    'http://localhost:3500',
-    'http://127.0.0.1:3500',
-    'http://localhost:3501',
-    'http://127.0.0.1:3501',
-    'http://localhost:3000',
-    'http://localhost:3001',
+    ...devOrigins,
 ]));
 app.use((0, cors_1.default)({
     origin: allowedOrigins,
@@ -66,7 +76,16 @@ app.use((0, cors_1.default)({
 app.use(express_1.default.json({ limit: '10mb' }));
 app.use(express_1.default.urlencoded({ extended: true, limit: '10mb' }));
 // ── Static Files (uploads) ──
-app.use('/uploads', express_1.default.static(UPLOADS_DIR));
+app.use('/uploads', express_1.default.static(UPLOADS_DIR, {
+    dotfiles: 'deny',
+    setHeaders: (res, filePath) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        // Sandbox konten non-gambar (mis. PDF) agar tidak bisa mengeksekusi skrip di origin API
+        if (!/\.(jpe?g|png|webp|gif)$/i.test(filePath)) {
+            res.setHeader('Content-Security-Policy', 'sandbox');
+        }
+    },
+}));
 // ── Health Check ──
 app.get('/health', (_req, res) => {
     res.json({ status: 'OK', timestamp: new Date().toISOString(), service: 'alfatich-api' });

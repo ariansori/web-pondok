@@ -1,20 +1,21 @@
 import { Router } from 'express';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
-import { requireAdmin } from '../middleware/auth';
-import { text, fail } from '../lib/validate';
+import { requireAdmin, authenticateBearerHeader } from '../middleware/auth';
+import { text, fail, isSafeAssetUrl } from '../lib/validate';
 
 const router = Router();
 
-// GET /api/pendiri — daftar pendiri (publik & admin)
+// GET /api/pendiri — daftar pendiri (publik aktif saja; admin terautentikasi lihat semua)
 router.get(
   '/',
   asyncHandler(async (req, res) => {
     const { admin } = req.query;
-    const query =
-      admin === 'true'
-        ? 'SELECT * FROM pendiri ORDER BY sort_order ASC, id ASC'
-        : 'SELECT * FROM pendiri WHERE aktif = TRUE ORDER BY sort_order ASC, id ASC';
+    const authUser = admin === 'true' ? await authenticateBearerHeader(req.headers.authorization) : null;
+    const includeInactive = Boolean(authUser && (authUser.role === 'admin' || authUser.role === 'superadmin'));
+    const query = includeInactive
+      ? 'SELECT * FROM pendiri ORDER BY sort_order ASC, id ASC'
+      : 'SELECT * FROM pendiri WHERE aktif = TRUE ORDER BY sort_order ASC, id ASC';
 
     try {
       const [rows] = await pool.query(query);
@@ -62,6 +63,9 @@ router.post(
     } = req.body;
 
     if (!text(nama)) return fail(res, 400, 'Nama pendiri wajib diisi');
+    if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+      return fail(res, 400, 'URL foto pendiri tidak valid');
+    }
 
     const [result] = await pool.query(
       `INSERT INTO pendiri (
@@ -120,6 +124,9 @@ router.put(
     } = req.body;
 
     if (!text(nama)) return fail(res, 400, 'Nama pendiri wajib diisi');
+    if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+      return fail(res, 400, 'URL foto pendiri tidak valid');
+    }
 
     await pool.query(
       `UPDATE pendiri SET

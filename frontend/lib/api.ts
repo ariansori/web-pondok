@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getStoredAuth } from './auth';
+import { getStoredAuth, clearStoredAuth } from './auth';
 
 // Production wajib mengisi NEXT_PUBLIC_API_URL. Fallback hanya untuk development lokal.
 const API_BASE_URL =
@@ -25,21 +25,90 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Bersihkan sesi lokal bila server menolak token (401) saat berada di halaman /admin
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      typeof window !== 'undefined' &&
+      axios.isAxiosError(error) &&
+      error.response?.status === 401
+    ) {
+      const path = window.location.pathname;
+      if (path.startsWith('/admin') && path !== '/admin/login') {
+        clearStoredAuth();
+        window.location.replace('/admin/login');
+      }
+    }
+    return Promise.reject(error);
+  },
+);
+
 /** Ambil pesan error dari response backend, atau fallback bila tidak ada. */
 export const getErrorMessage = (err: unknown, fallback = 'Terjadi kesalahan'): string =>
   axios.isAxiosError(err) ? (err.response?.data?.message as string | undefined) ?? fallback : fallback;
 
-/** Resolusi URL media/gambar: uploads backend dihubungkan ke backend origin */
+/**
+ * Resolusi URL media/gambar secara aman:
+ * - Hanya mengizinkan http(s):// dan path relatif lokal (/uploads/, /images/, atau path file root seperti /lambang-alfatich.png).
+ * - Menolak javascript:, data:, vbscript:, dan protocol-relative (//evil.com).
+ */
 export function getMediaUrl(url?: string | null): string {
   if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
-    return url;
-  }
-  if (url.startsWith('/uploads/')) {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('//')) return '';
+  if (trimmed.startsWith('/uploads/')) {
     const backendOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5500/api').replace(/\/api\/?$/, '');
-    return `${backendOrigin}${url}`;
+    return `${backendOrigin}${trimmed}`;
   }
-  return url;
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+/** Validasi URL tautan eksternal (hanya http/https; menolak javascript:, data:, //). */
+export function getSafeExternalUrl(url?: string | null, fallback = '#'): string {
+  if (!url) return fallback;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('//')) return fallback;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+/** Validasi URL Google Maps Embed agar iframe hanya memuat origin Google Maps resmi. */
+export function getSafeGoogleMapsEmbedUrl(url?: string | null, fallback = ''): string {
+  const candidate = (url || fallback || '').trim();
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    const allowedHosts = new Set(['www.google.com', 'maps.google.com', 'google.com']);
+    if (
+      parsed.protocol === 'https:' &&
+      allowedHosts.has(parsed.hostname.toLowerCase()) &&
+      parsed.pathname.startsWith('/maps')
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    // fallback below
+  }
+  return fallback && fallback !== candidate ? getSafeGoogleMapsEmbedUrl(fallback) : '';
 }
 
 // ── Types ──
@@ -323,13 +392,18 @@ export async function loginAdmin(data: { email: string; password: string }) {
   return res.data;
 }
 
-export async function verifyOtpAdmin(data: { email: string; otp: string }) {
+export async function verifyOtpAdmin(data: { email: string; otp: string; otpChallengeToken?: string }) {
   const res = await api.post('/auth/verify-otp', data);
   return res.data;
 }
 
-export async function resendOtpAdmin(data: { email: string }) {
+export async function resendOtpAdmin(data: { email: string; otpChallengeToken?: string }) {
   const res = await api.post('/auth/resend-otp', data);
+  return res.data;
+}
+
+export async function logoutAdmin() {
+  const res = await api.post('/auth/logout');
   return res.data;
 }
 

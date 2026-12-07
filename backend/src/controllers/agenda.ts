@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
-import { text, isOneOf, fail, parseId } from '../lib/validate';
+import { text, isOneOf, fail, parseId, isSafeAssetUrl } from '../lib/validate';
 
 export interface AgendaRow extends RowDataPacket {
     id: number;
@@ -89,6 +89,12 @@ export const createAgenda = asyncHandler(async (req: Request, res: Response) => 
         return;
     }
 
+    const gambarUrl = text(body.gambar_url, 500) || null;
+    if (gambarUrl && !isSafeAssetUrl(gambarUrl)) {
+        fail(res, 400, 'URL gambar agenda tidak valid');
+        return;
+    }
+
     const [result] = await pool.query<ResultSetHeader>(
         `INSERT INTO agenda (judul, deskripsi, tanggal_mulai, tanggal_selesai, lokasi, kategori, status, gambar_url)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -100,7 +106,7 @@ export const createAgenda = asyncHandler(async (req: Request, res: Response) => 
             text(body.lokasi, 200),
             text(body.kategori, 50) || 'Umum',
             status,
-            text(body.gambar_url, 500) || null,
+            gambarUrl,
         ],
     );
 
@@ -125,6 +131,10 @@ export const updateAgenda = asyncHandler(async (req: Request, res: Response) => 
         const value = text(body[name], max);
         if (name === 'judul' && !value) {
             fail(res, 400, 'Judul tidak boleh kosong');
+            return;
+        }
+        if (name === 'gambar_url' && value && !isSafeAssetUrl(value)) {
+            fail(res, 400, 'URL gambar agenda tidak valid');
             return;
         }
         fields.push(`${name} = ?`);

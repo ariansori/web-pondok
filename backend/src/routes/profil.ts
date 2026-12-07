@@ -2,6 +2,21 @@ import { Router } from 'express';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requireAdmin } from '../middleware/auth';
+import { fail, isSafeAssetUrl, isSafeGoogleMapsEmbedUrl, text } from '../lib/validate';
+
+const PROFIL_ASSET_URL_KEYS = new Set([
+  'google_maps_url',
+  'instagram_url',
+  'youtube_url',
+  'facebook_url',
+  'tiktok_url',
+  'ebook_url',
+  'sejarah_ebook_url',
+  'sejarah_foto',
+  'struktur_organisasi_foto',
+  'lambang_foto',
+  'foto_view_pondok',
+]);
 
 const router = Router();
 
@@ -28,12 +43,27 @@ router.put('/', ...requireAdmin, asyncHandler(async (req, res) => {
   }
 
   for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined) {
-      await pool.query(
-        'INSERT INTO profil (key_name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        [key, String(value)]
-      );
+    const cleanKey = text(key, 100);
+    if (!cleanKey || value === undefined) continue;
+    const strVal = String(value);
+
+    if (cleanKey === 'google_maps_embed' && strVal.trim() && !isSafeGoogleMapsEmbedUrl(strVal)) {
+      fail(res, 400, 'URL Google Maps Embed harus menggunakan https://www.google.com/maps/... atau https://maps.google.com/maps...');
+      return;
     }
+    if (
+      (PROFIL_ASSET_URL_KEYS.has(cleanKey) || cleanKey.endsWith('_url') || cleanKey.endsWith('_foto')) &&
+      strVal.trim() &&
+      !isSafeAssetUrl(strVal)
+    ) {
+      fail(res, 400, `URL pada "${cleanKey}" tidak valid (hanya http/https atau path /uploads/)`);
+      return;
+    }
+
+    await pool.query(
+      'INSERT INTO profil (key_name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+      [cleanKey, strVal]
+    );
   }
 
   res.json({ success: true, message: 'Profil pesantren berhasil diperbarui' });
@@ -57,6 +87,10 @@ router.post('/sejarah', ...requireAdmin, asyncHandler(async (req, res) => {
     res.status(400).json({ success: false, message: 'Tahun dan judul wajib diisi' });
     return;
   }
+  if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+    fail(res, 400, 'URL foto sejarah tidak valid');
+    return;
+  }
 
   await pool.query(
     'INSERT INTO sejarah (tahun, judul, deskripsi, sort_order, foto_url) VALUES (?, ?, ?, ?, ?)',
@@ -78,6 +112,10 @@ router.put('/sejarah/:id', ...requireAdmin, asyncHandler(async (req, res) => {
 
   if (!tahun || !judul) {
     res.status(400).json({ success: false, message: 'Tahun dan judul wajib diisi' });
+    return;
+  }
+  if (foto_url && !isSafeAssetUrl(String(foto_url))) {
+    fail(res, 400, 'URL foto sejarah tidak valid');
     return;
   }
 
@@ -118,6 +156,10 @@ router.post('/filosofi', ...requireAdmin, asyncHandler(async (req, res) => {
     res.status(400).json({ success: false, message: 'Simbol dan makna filosofi wajib diisi' });
     return;
   }
+  if (gambar && !isSafeAssetUrl(String(gambar))) {
+    fail(res, 400, 'URL gambar filosofi tidak valid');
+    return;
+  }
   const [result] = await pool.query(
     'INSERT INTO filosofi_lambang (simbol, makna, icon, gambar, sort_order) VALUES (?, ?, ?, ?, ?)',
     [simbol.trim(), makna.trim(), icon || null, gambar || null, sort_order ? Number(sort_order) : 0]
@@ -139,6 +181,10 @@ router.put('/filosofi/:id', ...requireAdmin, asyncHandler(async (req, res) => {
   const { simbol, makna, icon, gambar, sort_order } = req.body;
   if (!simbol || !simbol.trim() || !makna || !makna.trim()) {
     res.status(400).json({ success: false, message: 'Simbol dan makna filosofi wajib diisi' });
+    return;
+  }
+  if (gambar && !isSafeAssetUrl(String(gambar))) {
+    fail(res, 400, 'URL gambar filosofi tidak valid');
     return;
   }
   await pool.query(

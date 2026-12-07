@@ -9,13 +9,15 @@ const errorHandler_1 = require("../middleware/errorHandler");
 const auth_1 = require("../middleware/auth");
 const validate_1 = require("../lib/validate");
 const router = (0, express_1.Router)();
-// GET /api/lembaga — publik + admin (admin lihat semua termasuk non-aktif)
+// GET /api/lembaga — publik (aktif saja) + admin terautentikasi (semua termasuk non-aktif)
 router.get('/', (0, errorHandler_1.asyncHandler)(async (req, res) => {
     const { kategori, admin } = req.query;
-    let query = admin === 'true' ? 'SELECT * FROM lembaga' : 'SELECT * FROM lembaga WHERE aktif = TRUE';
+    const authUser = admin === 'true' ? await (0, auth_1.authenticateBearerHeader)(req.headers.authorization) : null;
+    const includeInactive = Boolean(authUser && (authUser.role === 'admin' || authUser.role === 'superadmin'));
+    let query = includeInactive ? 'SELECT * FROM lembaga' : 'SELECT * FROM lembaga WHERE aktif = TRUE';
     const params = [];
     if (kategori && (kategori === 'dloruriyat' || kategori === 'hajiyat')) {
-        query += admin === 'true' ? ' WHERE kategori = ?' : ' AND kategori = ?';
+        query += includeInactive ? ' WHERE kategori = ?' : ' AND kategori = ?';
         params.push(kategori);
     }
     query += ' ORDER BY sort_order ASC, id ASC';

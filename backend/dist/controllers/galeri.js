@@ -44,12 +44,13 @@ exports.getGaleriById = (0, errorHandler_1.asyncHandler)(async (req, res) => {
     res.json({ success: true, data: rows[0] });
 });
 const isSafeMediaUrl = (val) => {
-    if (!val)
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.startsWith('//'))
         return false;
-    if (val.startsWith('/uploads/') || val.startsWith('/images/') || val.startsWith('./') || val.startsWith('/')) {
+    if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/images/')) {
         return true;
     }
-    return (0, validate_1.isHttpUrl)(val);
+    return (0, validate_1.isHttpUrl)(trimmed);
 };
 // POST /api/galeri (admin)
 exports.createGaleri = (0, errorHandler_1.asyncHandler)(async (req, res) => {

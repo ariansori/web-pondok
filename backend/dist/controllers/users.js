@@ -68,6 +68,7 @@ exports.updateUser = (0, errorHandler_1.asyncHandler)(async (req, res) => {
     const { nama, role, aktif, password } = req.body ?? {};
     const fields = [];
     const params = [];
+    let shouldRevokeSessions = false;
     if (nama !== undefined) {
         const value = (0, validate_1.text)(nama, 100);
         if (!value) {
@@ -88,6 +89,7 @@ exports.updateUser = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         }
         fields.push('role = ?');
         params.push(role);
+        shouldRevokeSessions = true;
     }
     if (aktif !== undefined) {
         if (id === PRIMARY_SUPERADMIN_ID && !aktif) {
@@ -96,6 +98,8 @@ exports.updateUser = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         }
         fields.push('aktif = ?');
         params.push(Boolean(aktif));
+        if (!aktif)
+            shouldRevokeSessions = true;
     }
     if (password !== undefined && password !== '') {
         if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
@@ -104,12 +108,27 @@ exports.updateUser = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         }
         fields.push('password = ?');
         params.push(await (0, authUtils_1.hashPassword)(password));
+        shouldRevokeSessions = true;
     }
     if (fields.length === 0) {
         (0, validate_1.fail)(res, 400, 'Tidak ada data yang diubah');
         return;
     }
-    const [result] = await connection_1.default.query(`UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = ?`, [...params, id]);
+    let result;
+    try {
+        const extra = shouldRevokeSessions ? ', token_version = token_version + 1' : '';
+        const [resHeader] = await connection_1.default.query(`UPDATE users SET ${fields.join(', ')}${extra}, updated_at = NOW() WHERE id = ?`, [...params, id]);
+        result = resHeader;
+    }
+    catch (err) {
+        if (err.code === 'ER_BAD_FIELD_ERROR' && shouldRevokeSessions) {
+            const [resHeader] = await connection_1.default.query(`UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = ?`, [...params, id]);
+            result = resHeader;
+        }
+        else {
+            throw err;
+        }
+    }
     if (result.affectedRows === 0) {
         (0, validate_1.fail)(res, 404, 'Pengguna tidak ditemukan');
         return;

@@ -17,7 +17,7 @@ import {
   User
 } from 'lucide-react';
 import { fetchArtikelBySlug, fetchArtikel, getMediaUrl, ArtikelItem } from '@/lib/api';
-import { FALLBACK_ARTIKEL } from '@/app/(public)/artikel/page';
+import { FALLBACK_ARTIKEL } from '@/lib/artikelFallback';
 import { FormattedText } from '@/components/ui/FormattedText';
 
 export default function ArtikelDetailPage() {

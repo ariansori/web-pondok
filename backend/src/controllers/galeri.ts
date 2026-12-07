@@ -53,11 +53,12 @@ export const getGaleriById = asyncHandler(async (req: Request, res: Response) =>
 });
 
 const isSafeMediaUrl = (val: string): boolean => {
-    if (!val) return false;
-    if (val.startsWith('/uploads/') || val.startsWith('/images/') || val.startsWith('./') || val.startsWith('/')) {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.startsWith('//')) return false;
+    if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/images/')) {
         return true;
     }
-    return isHttpUrl(val);
+    return isHttpUrl(trimmed);
 };
 
 // POST /api/galeri (admin)

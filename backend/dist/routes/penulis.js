@@ -7,6 +7,7 @@ const express_1 = require("express");
 const connection_1 = __importDefault(require("../db/connection"));
 const errorHandler_1 = require("../middleware/errorHandler");
 const auth_1 = require("../middleware/auth");
+const validate_1 = require("../lib/validate");
 const router = (0, express_1.Router)();
 // GET /api/penulis — daftar seluruh penulis
 router.get('/', (0, errorHandler_1.asyncHandler)(async (_req, res) => {
@@ -20,9 +21,13 @@ router.get('/', (0, errorHandler_1.asyncHandler)(async (_req, res) => {
 }));
 // POST /api/penulis — tambah penulis baru (admin only)
 router.post('/', ...auth_1.requireAdmin, (0, errorHandler_1.asyncHandler)(async (req, res) => {
-    const { nama, peran, bio, foto_url } = req.body;
-    if (!nama || !nama.trim()) {
-        res.status(400).json({ success: false, message: 'Nama penulis wajib diisi' });
+    const { nama, peran, bio, foto_url } = req.body ?? {};
+    if (!nama || typeof nama !== 'string' || !nama.trim()) {
+        (0, validate_1.fail)(res, 400, 'Nama penulis wajib diisi');
+        return;
+    }
+    if (foto_url && !(0, validate_1.isSafeAssetUrl)(String(foto_url))) {
+        (0, validate_1.fail)(res, 400, 'URL foto penulis tidak valid');
         return;
     }
     try {
@@ -35,15 +40,23 @@ router.post('/', ...auth_1.requireAdmin, (0, errorHandler_1.asyncHandler)(async 
         });
     }
     catch (err) {
-        res.status(400).json({ success: false, message: err.message || 'Gagal menyimpan penulis' });
+        (0, validate_1.fail)(res, 400, err.message || 'Gagal menyimpan penulis');
     }
 }));
 // PUT /api/penulis/:id — update profil penulis (admin only)
 router.put('/:id', ...auth_1.requireAdmin, (0, errorHandler_1.asyncHandler)(async (req, res) => {
-    const id = Number(req.params.id);
-    const { nama, peran, bio, foto_url } = req.body;
-    if (!nama || !nama.trim()) {
-        res.status(400).json({ success: false, message: 'Nama penulis wajib diisi' });
+    const id = (0, validate_1.parseId)(req.params.id);
+    if (!id) {
+        (0, validate_1.fail)(res, 400, 'ID penulis tidak valid');
+        return;
+    }
+    const { nama, peran, bio, foto_url } = req.body ?? {};
+    if (!nama || typeof nama !== 'string' || !nama.trim()) {
+        (0, validate_1.fail)(res, 400, 'Nama penulis wajib diisi');
+        return;
+    }
+    if (foto_url && !(0, validate_1.isSafeAssetUrl)(String(foto_url))) {
+        (0, validate_1.fail)(res, 400, 'URL foto penulis tidak valid');
         return;
     }
     await connection_1.default.query('UPDATE penulis SET nama = ?, peran = ?, bio = ?, foto_url = ?, updated_at = NOW() WHERE id = ?', [nama.trim(), peran || 'Dewan Asatidz & Pengajar', bio || null, foto_url || null, id]);

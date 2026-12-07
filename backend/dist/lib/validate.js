@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isHttpUrl = exports.parseId = exports.fail = exports.isOneOf = exports.text = void 0;
+exports.isSafeGoogleMapsEmbedUrl = exports.isSafeAssetUrl = exports.isHttpUrl = exports.parseId = exports.fail = exports.isOneOf = exports.text = void 0;
 /** Ambil string dari input bebas: trim dan potong sesuai batas. Selain string → ''. */
 const text = (value, max = 255) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 exports.text = text;
@@ -29,4 +29,36 @@ const isHttpUrl = (value) => {
     }
 };
 exports.isHttpUrl = isHttpUrl;
+/**
+ * URL media/lampiran aman: path relatif lokal (/uploads/... atau /images/...) atau http(s)://.
+ * Menolak protocol-relative (//evil.com), javascript:, data:, vbscript:, dll.
+ */
+const isSafeAssetUrl = (value) => {
+    const trimmed = value.trim();
+    if (!trimmed)
+        return true;
+    if (trimmed.startsWith('//'))
+        return false;
+    if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/images/'))
+        return true;
+    return (0, exports.isHttpUrl)(trimmed);
+};
+exports.isSafeAssetUrl = isSafeAssetUrl;
+/** Hanya URL embed Google Maps resmi (https). */
+const isSafeGoogleMapsEmbedUrl = (value) => {
+    const trimmed = value.trim();
+    if (!trimmed)
+        return true;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:')
+            return false;
+        const allowedHosts = new Set(['www.google.com', 'maps.google.com', 'google.com']);
+        return allowedHosts.has(parsed.hostname.toLowerCase()) && parsed.pathname.startsWith('/maps');
+    }
+    catch {
+        return false;
+    }
+};
+exports.isSafeGoogleMapsEmbedUrl = isSafeGoogleMapsEmbedUrl;
 //# sourceMappingURL=validate.js.map

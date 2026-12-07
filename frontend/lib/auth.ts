@@ -53,11 +53,11 @@ export function clearStoredAuth(): void {
 }
 
 /**
- * Check if the user has superadmin privileges
+ * Check if the user has superadmin privileges (berbasis role dari server, bukan hardcode email)
  */
 export function isSuperAdmin(user?: AdminUser | null): boolean {
   if (!user) return false;
-  return user.role === 'superadmin' || user.email === 'pondokputraaf@gmail.com';
+  return user.role === 'superadmin';
 }
 
 /**

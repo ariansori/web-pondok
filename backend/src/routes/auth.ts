@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { loginLimiter, otpLimiter, resendOtpLimiter } from '../middleware/rateLimit';
-import { login, verifyOtp, resendOtp, getMe } from '../controllers/auth';
+import { requireAuth } from '../middleware/auth';
+import { login, verifyOtp, resendOtp, logout, getMe } from '../controllers/auth';
 
 const router = Router();
 
 router.post('/login', loginLimiter, login);
 router.post('/verify-otp', otpLimiter, verifyOtp);
 router.post('/resend-otp', resendOtpLimiter, resendOtp);
-router.get('/me', getMe);
+router.post('/logout', requireAuth, logout);
+router.get('/me', requireAuth, getMe);
 
 export default router;

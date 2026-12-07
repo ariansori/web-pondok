@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
-import { text, fail, parseId } from '../lib/validate';
+import { text, fail, parseId, isSafeAssetUrl } from '../lib/validate';
 
 export interface BahtsuRow extends RowDataPacket {
     id: number;
@@ -78,9 +78,15 @@ export const createBahtsu = asyncHandler(async (req: Request, res: Response) => 
         return;
     }
 
+    const fileUrl = text(body.file_url, 500) || null;
+    if (fileUrl && !isSafeAssetUrl(fileUrl)) {
+        fail(res, 400, 'URL dokumen tidak valid');
+        return;
+    }
+
     const [result] = await pool.query<ResultSetHeader>(
         'INSERT INTO bahtsu_masail (judul, kategori, tahun, deskripsi, file_url) VALUES (?, ?, ?, ?, ?)',
-        [judul, kategori, tahun, deskripsi, text(body.file_url, 500) || null],
+        [judul, kategori, tahun, deskripsi, fileUrl],
     );
 
     res.status(201).json({
@@ -125,8 +131,13 @@ export const updateBahtsu = asyncHandler(async (req: Request, res: Response) => 
         params.push(deskripsi);
     }
     if (body.file_url !== undefined) {
+        const fileUrl = text(body.file_url, 500) || null;
+        if (fileUrl && !isSafeAssetUrl(fileUrl)) {
+            fail(res, 400, 'URL dokumen tidak valid');
+            return;
+        }
         fields.push('file_url = ?');
-        params.push(text(body.file_url, 500) || null);
+        params.push(fileUrl);
     }
 
     if (fields.length === 0) {

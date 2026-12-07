@@ -9,7 +9,8 @@ import {
     hashPassword,
     generateOtp,
     createToken,
-    verifyToken,
+    createOtpChallengeToken,
+    verifyOtpChallengeToken,
     type UserRole,
 } from '../lib/authUtils';
 import { sendOtpEmail, type SendOtpResult } from '../lib/mailer';
@@ -22,18 +23,25 @@ interface UserRow extends RowDataPacket {
     password: string | null;
     role: UserRole;
     aktif: number;
+    token_version?: number;
     otp_code: string | null;
     otp_expires_at: Date | string | null;
+    otp_attempts?: number;
 }
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 menit
+const MAX_OTP_ATTEMPTS = 5;
 const OTP_INVALID_MESSAGE = 'Kode OTP tidak valid atau telah kedaluwarsa';
 
 /**
- * Kode OTP boleh dibocorkan ke response HANYA di luar production, dan hanya
- * sebagai fallback saat SMTP belum dikonfigurasi (mode dev tanpa email).
+ * Kode OTP boleh dibocorkan ke response HANYA di luar production DAN bila
+ * diaktifkan secara eksplisit (ALLOW_DEV_OTP=true) saat SMTP belum dikonfigurasi.
  */
-const EXPOSE_DEV_OTP = process.env.NODE_ENV !== 'production';
+const EXPOSE_DEV_OTP =
+    process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_OTP === 'true';
+
+// Fallback counter percobaan OTP di memori jika migrasi 016 (otp_attempts) belum dijalankan
+const memoryOtpAttempts = new Map<number, number>();
 
 // Perbandingan waktu-konstan agar tidak bocor lewat timing
 function safeEqual(a: string, b: string): boolean {
@@ -50,22 +58,65 @@ async function findActiveUserByEmail(email: string): Promise<UserRow | undefined
     return rows[0];
 }
 
+async function clearUserOtp(userId: number): Promise<void> {
+    memoryOtpAttempts.delete(userId);
+    try {
+        await pool.query(
+            'UPDATE users SET otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE id = ?',
+            [userId],
+        );
+    } catch (err) {
+        if ((err as { code?: string }).code === 'ER_BAD_FIELD_ERROR') {
+            await pool.query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ?', [userId]);
+        } else {
+            throw err;
+        }
+    }
+}
+
+async function recordFailedOtpAttempt(user: UserRow): Promise<boolean> {
+    const current = (typeof user.otp_attempts === 'number' ? user.otp_attempts : memoryOtpAttempts.get(user.id) ?? 0) + 1;
+    if (current >= MAX_OTP_ATTEMPTS) {
+        await clearUserOtp(user.id);
+        return true; // OTP dihanguskan
+    }
+    memoryOtpAttempts.set(user.id, current);
+    try {
+        await pool.query('UPDATE users SET otp_attempts = ? WHERE id = ?', [current, user.id]);
+    } catch (err) {
+        if ((err as { code?: string }).code !== 'ER_BAD_FIELD_ERROR') throw err;
+    }
+    return false;
+}
+
 async function issueOtp(user: UserRow): Promise<SendOtpResult & { otp: string }> {
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+    memoryOtpAttempts.set(user.id, 0);
 
-    await pool.query('UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?', [
-        otp,
-        expiresAt,
-        user.id,
-    ]);
+    try {
+        await pool.query(
+            'UPDATE users SET otp_code = ?, otp_expires_at = ?, otp_attempts = 0 WHERE id = ?',
+            [otp, expiresAt, user.id],
+        );
+    } catch (err) {
+        if ((err as { code?: string }).code === 'ER_BAD_FIELD_ERROR') {
+            await pool.query('UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?', [
+                otp,
+                expiresAt,
+                user.id,
+            ]);
+        } else {
+            throw err;
+        }
+    }
+
     const result = await sendOtpEmail(user.email, otp, user.nama);
     return { ...result, otp };
 }
 
 /**
  * Field respons OTP. Di production `devOtp` tidak pernah ikut dikirim.
- * Saat SMTP aktif, kode juga tidak perlu dibocorkan ke browser.
  */
 function otpResponseFields(delivery: SendOtpResult, otp: string) {
     if (EXPOSE_DEV_OTP && delivery.channel === 'dev-log') {
@@ -105,7 +156,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
-    // Upgrade hash lama ke format baru secara diam-diam (kegagalan tidak menghalangi login)
+    // Upgrade hash lama ke format baru secara diam-diam
     if (needsRehash(user.password)) {
         try {
             await pool.query('UPDATE users SET password = ? WHERE id = ?', [
@@ -126,9 +177,8 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
-    // OTP sudah tersimpan di DB tapi tidak mungkin sampai ke pengguna
-    // (production tanpa SMTP, atau SMTP error). Jangan bilang "terkirim".
     if (delivery.channel === 'none') {
+        await clearUserOtp(user.id);
         fail(
             res,
             502,
@@ -137,9 +187,12 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
+    const otpChallengeToken = createOtpChallengeToken({ id: user.id, email: user.email });
+
     res.json({
         success: true,
         requireOtp: true,
+        otpChallengeToken,
         email: user.email,
         maskedEmail: maskEmail(user.email),
         role: user.role,
@@ -152,10 +205,20 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
     const email = text(req.body?.email, 150).toLowerCase();
     const otp = text(req.body?.otp, 10);
+    const challengeRaw = text(req.body?.otpChallengeToken, 500);
 
     if (!email || !otp) {
         fail(res, 400, 'Email dan kode OTP wajib diisi');
         return;
+    }
+
+    // Jika klien mengirim otpChallengeToken, wajib valid dan cocok dengan email
+    if (challengeRaw) {
+        const challenge = verifyOtpChallengeToken(challengeRaw);
+        if (!challenge || challenge.email !== email) {
+            fail(res, 400, OTP_INVALID_MESSAGE);
+            return;
+        }
     }
 
     const user = await findActiveUserByEmail(email);
@@ -163,19 +226,32 @@ export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
     const expired =
         !user?.otp_expires_at || new Date(user.otp_expires_at).getTime() < Date.now();
 
-    if (!user || !user.otp_code || expired || !safeEqual(user.otp_code, otp)) {
+    if (!user || !user.otp_code || expired) {
         fail(res, 400, OTP_INVALID_MESSAGE);
         return;
     }
 
+    if (!safeEqual(user.otp_code, otp)) {
+        const invalidated = await recordFailedOtpAttempt(user);
+        fail(
+            res,
+            400,
+            invalidated
+                ? 'Terlalu banyak percobaan OTP salah. Silakan ulangi login dari awal.'
+                : OTP_INVALID_MESSAGE,
+        );
+        return;
+    }
+
     // OTP sekali pakai
-    await pool.query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ?', [user.id]);
+    await clearUserOtp(user.id);
 
     const token = createToken({
         id: user.id,
         nama: user.nama,
         email: user.email,
         role: user.role,
+        tokenVersion: typeof user.token_version === 'number' ? user.token_version : 1,
     });
 
     res.json({
@@ -189,17 +265,34 @@ export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
 // POST /api/auth/resend-otp
 export const resendOtp = asyncHandler(async (req: Request, res: Response) => {
     const email = text(req.body?.email, 150).toLowerCase();
+    const challengeRaw = text(req.body?.otpChallengeToken, 500);
+
     if (!email) {
         fail(res, 400, 'Email wajib diisi');
         return;
     }
 
-    // Hanya kirim ke akun aktif, tetapi respons selalu sama
-    // agar endpoint ini tidak bisa dipakai untuk menebak email terdaftar.
+    // Jika challenge token dikirim, pastikan valid dan sesuai email
+    const parsedChallenge = challengeRaw ? verifyOtpChallengeToken(challengeRaw) : null;
+    if (challengeRaw && (!parsedChallenge || parsedChallenge.email !== email)) {
+        fail(res, 400, 'Sesi verifikasi OTP tidak valid atau telah kedaluwarsa. Silakan login ulang.');
+        return;
+    }
+
     const user = await findActiveUserByEmail(email);
     let delivery: (SendOtpResult & { otp: string }) | null = null;
 
-    if (user) {
+    // PENTING: Hanya terbitkan ulang OTP bila user MEMILIKI sesi login OTP aktif (sudah lolos cek password)
+    // atau memiliki otpChallengeToken yang sah. Mencegah pembuatan OTP tanpa password.
+    const hasActiveOtpSession = Boolean(
+        user &&
+            user.otp_code &&
+            user.otp_expires_at &&
+            new Date(user.otp_expires_at).getTime() > Date.now(),
+    );
+    const authorizedByChallenge = Boolean(user && parsedChallenge && parsedChallenge.uid === user.id);
+
+    if (user && (authorizedByChallenge || hasActiveOtpSession)) {
         try {
             delivery = await issueOtp(user);
         } catch (err) {
@@ -209,7 +302,6 @@ export const resendOtp = asyncHandler(async (req: Request, res: Response) => {
         }
     }
 
-    // Di luar production tanpa SMTP, tampilkan kode agar admin tidak terkunci.
     if (delivery && EXPOSE_DEV_OTP && delivery.channel === 'dev-log') {
         res.json({
             success: true,
@@ -221,37 +313,39 @@ export const resendOtp = asyncHandler(async (req: Request, res: Response) => {
 
     res.json({
         success: true,
-        message: 'Jika email terdaftar, kode verifikasi baru telah dikirimkan',
+        message: 'Jika sesi login aktif, kode verifikasi baru telah dikirimkan ke email Anda',
     });
+});
+
+// POST /api/auth/logout — Revokasi seluruh token aktif milik akun ini
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (userId) {
+        try {
+            await pool.query('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [userId]);
+        } catch (err) {
+            if ((err as { code?: string }).code !== 'ER_BAD_FIELD_ERROR') {
+                throw err;
+            }
+        }
+    }
+    res.json({ success: true, message: 'Berhasil keluar dari sesi admin' });
 });
 
 // GET /api/auth/me
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        fail(res, 401, 'Token otentikasi tidak ditemukan');
-        return;
-    }
-
-    const payload = verifyToken(authHeader.split(' ')[1]);
-    if (!payload) {
+    if (!req.user) {
         fail(res, 401, 'Sesi login telah kedaluwarsa. Silakan login kembali.');
-        return;
-    }
-
-    // Ambil dari DB agar akun yang sudah dinonaktifkan / diubah rolenya langsung berlaku
-    const [rows] = await pool.query<UserRow[]>(
-        'SELECT id, nama, email, role FROM users WHERE id = ? AND aktif = TRUE LIMIT 1',
-        [payload.id],
-    );
-    const user = rows[0];
-    if (!user) {
-        fail(res, 401, 'Akun tidak ditemukan atau dinonaktifkan');
         return;
     }
 
     res.json({
         success: true,
-        user: { id: user.id, nama: user.nama, email: user.email, role: user.role },
+        user: {
+            id: req.user.id,
+            nama: req.user.nama,
+            email: req.user.email,
+            role: req.user.role,
+        },
     });
 });

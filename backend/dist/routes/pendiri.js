@@ -9,10 +9,12 @@ const errorHandler_1 = require("../middleware/errorHandler");
 const auth_1 = require("../middleware/auth");
 const validate_1 = require("../lib/validate");
 const router = (0, express_1.Router)();
-// GET /api/pendiri — daftar pendiri (publik & admin)
+// GET /api/pendiri — daftar pendiri (publik aktif saja; admin terautentikasi lihat semua)
 router.get('/', (0, errorHandler_1.asyncHandler)(async (req, res) => {
     const { admin } = req.query;
-    const query = admin === 'true'
+    const authUser = admin === 'true' ? await (0, auth_1.authenticateBearerHeader)(req.headers.authorization) : null;
+    const includeInactive = Boolean(authUser && (authUser.role === 'admin' || authUser.role === 'superadmin'));
+    const query = includeInactive
         ? 'SELECT * FROM pendiri ORDER BY sort_order ASC, id ASC'
         : 'SELECT * FROM pendiri WHERE aktif = TRUE ORDER BY sort_order ASC, id ASC';
     try {
@@ -39,6 +41,9 @@ router.post('/', auth_1.requireAdmin, (0, errorHandler_1.asyncHandler)(async (re
     const { nama, gelar, jabatan, periode, tempat_tanggal_lahir, foto_url, bio_singkat, riwayat_pendidikan, perjuangan, visi_misi, kutipan, sort_order, aktif, } = req.body;
     if (!(0, validate_1.text)(nama))
         return (0, validate_1.fail)(res, 400, 'Nama pendiri wajib diisi');
+    if (foto_url && !(0, validate_1.isSafeAssetUrl)(String(foto_url))) {
+        return (0, validate_1.fail)(res, 400, 'URL foto pendiri tidak valid');
+    }
     const [result] = await connection_1.default.query(`INSERT INTO pendiri (
         nama, gelar, jabatan, periode, tempat_tanggal_lahir, foto_url,
         bio_singkat, riwayat_pendidikan, perjuangan, visi_misi, kutipan,
@@ -73,6 +78,9 @@ router.put('/:id', auth_1.requireAdmin, (0, errorHandler_1.asyncHandler)(async (
     const { nama, gelar, jabatan, periode, tempat_tanggal_lahir, foto_url, bio_singkat, riwayat_pendidikan, perjuangan, visi_misi, kutipan, sort_order, aktif, } = req.body;
     if (!(0, validate_1.text)(nama))
         return (0, validate_1.fail)(res, 400, 'Nama pendiri wajib diisi');
+    if (foto_url && !(0, validate_1.isSafeAssetUrl)(String(foto_url))) {
+        return (0, validate_1.fail)(res, 400, 'URL foto pendiri tidak valid');
+    }
     await connection_1.default.query(`UPDATE pendiri SET
         nama = ?,
         gelar = ?,

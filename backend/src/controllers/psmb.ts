@@ -1,11 +1,18 @@
 import fs from 'fs';
+import path from 'path';
 import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../db/connection';
 import { asyncHandler } from '../middleware/errorHandler';
-import { verifyToken } from '../lib/authUtils';
+import { authenticateBearerHeader } from '../middleware/auth';
 import { text, isOneOf, fail, parseId } from '../lib/validate';
 import {
+  validateUploadedFileMagic,
+  sanitizeDownloadFilename,
+  type AllowedImageOrPdfMime,
+} from '../lib/fileMagic';
+import {
+  PSMB_PRIVATE_DIR,
   psmbPrivateUpload,
   resolvePrivateFile,
   removePrivateFile,
@@ -13,6 +20,93 @@ import {
   formatRegistrationNumber,
   formatReceiptNumber,
 } from '../lib/psmbStorage';
+
+const PSMB_ALLOWED_MAGIC_MIMES: readonly AllowedImageOrPdfMime[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+];
+
+const WIB_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+// Lockout per-identifier untuk mencegah enumerasi tanggal lahir di /public/status
+const STATUS_LOCKOUT_MAX_FAILS = 5;
+const STATUS_LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+const statusLookupFailures = new Map<string, { count: number; resetAt: number }>();
+
+function isIdentifierLocked(key: string): boolean {
+  const rec = statusLookupFailures.get(key);
+  if (!rec) return false;
+  if (Date.now() > rec.resetAt) {
+    statusLookupFailures.delete(key);
+    return false;
+  }
+  return rec.count >= STATUS_LOCKOUT_MAX_FAILS;
+}
+
+function recordIdentifierFailure(key: string): void {
+  const now = Date.now();
+  const rec = statusLookupFailures.get(key);
+  if (!rec || now > rec.resetAt) {
+    statusLookupFailures.set(key, { count: 1, resetAt: now + STATUS_LOCKOUT_WINDOW_MS });
+  } else {
+    rec.count += 1;
+  }
+}
+
+function clearIdentifierFailure(key: string): void {
+  statusLookupFailures.delete(key);
+}
+
+function formatYmdWib(value: unknown): string {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
+    return Number.isNaN(d.getTime()) ? '' : WIB_DATE_FMT.format(d);
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : WIB_DATE_FMT.format(value);
+  }
+  return '';
+}
+
+function maskPersonName(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .map((part) => (part.length <= 2 ? `${part[0] || ''}*` : `${part.slice(0, 2)}${'*'.repeat(Math.min(part.length - 2, 6))}`))
+    .join(' ');
+}
+
+function validateAndNormalizePrivateUpload(file: Express.Multer.File): { filename: string; mime: AllowedImageOrPdfMime } | null {
+  const detected = validateUploadedFileMagic(file.path, PSMB_ALLOWED_MAGIC_MIMES);
+  if (!detected) {
+    removePrivateFile(file.filename);
+    return null;
+  }
+  let finalFilename = file.filename;
+  const currentExt = path.extname(finalFilename).toLowerCase();
+  if (currentExt !== detected.ext) {
+    const renamed = `${finalFilename.slice(0, currentExt ? -currentExt.length : undefined)}${detected.ext}`;
+    const newPath = path.join(PSMB_PRIVATE_DIR, renamed);
+    try {
+      fs.renameSync(file.path, newPath);
+      finalFilename = renamed;
+    } catch {
+      removePrivateFile(file.filename);
+      return null;
+    }
+  }
+  return { filename: finalFilename, mime: detected.mime };
+}
 
 const JENJANG_LIST = ['RA', 'MI', 'MTs', 'MA', 'MADIN', 'MQ'] as const;
 const LEMBAGA_TAMBAHAN_LIST = ['MADIN', 'MQ'] as const;
@@ -341,12 +435,28 @@ export const createPSMB = asyncHandler(async (req: Request, res: Response) => {
 
   const d = parsed.data;
   const activePeriod = await getActivePeriod();
-  const periodId = optionalPositiveInt(req.body?.period_id) ?? (activePeriod ? Number(activePeriod.id) : null);
+  const todayWib = WIB_DATE_FMT.format(new Date());
+  const openStart = formatYmdWib(activePeriod?.tanggal_buka);
+  const openEnd = formatYmdWib(activePeriod?.tanggal_tutup);
+  const isPeriodOpen = Boolean(
+    activePeriod &&
+      Boolean(activePeriod.is_active) &&
+      openStart &&
+      openEnd &&
+      todayWib >= openStart &&
+      todayWib <= openEnd,
+  );
+  if (!isPeriodOpen || !activePeriod) {
+    fail(res, 403, 'Pendaftaran PSMB online sedang ditutup. Silakan hubungi sekretariat untuk informasi gelombang berikutnya.');
+    return;
+  }
+  // Pendaftaran publik selalu memakai gelombang aktif yang sedang dibuka (bukan period_id dari klien)
+  const periodId = Number(activePeriod.id);
 
-  // Anti-duplikasi NIK di gelombang yang sama
+  // Anti-duplikasi NIK di gelombang yang sama (tanpa membocorkan no_pendaftaran)
   if (d.nik && periodId) {
     const [existing] = await pool.query<RowDataPacket[]>(
-      `SELECT id, no_pendaftaran FROM psmb_registrations
+      `SELECT id FROM psmb_registrations
        WHERE nik = ? AND period_id = ? AND status NOT IN ('ditolak', 'mengundurkan_diri')
        LIMIT 1`,
       [d.nik, periodId],
@@ -355,7 +465,7 @@ export const createPSMB = asyncHandler(async (req: Request, res: Response) => {
       fail(
         res,
         409,
-        `NIK tersebut sudah terdaftar pada gelombang ini (No. Pendaftaran: ${existing[0].no_pendaftaran || existing[0].id}). Silakan gunakan menu Cek Status.`,
+        'NIK tersebut sudah terdaftar pada gelombang ini. Silakan gunakan menu Cek Status dengan Nomor Pendaftaran dan Kode Akses Anda.',
       );
       return;
     }
@@ -452,7 +562,14 @@ export const checkPsmbStatus = asyncHandler(async (req: Request, res: Response) 
     return;
   }
 
+  const lockKey = identifier.toUpperCase();
+  if (isIdentifierLocked(lockKey)) {
+    fail(res, 429, 'Terlalu banyak percobaan gagal untuk nomor ini. Silakan coba lagi dalam 15 menit.');
+    return;
+  }
+
   let reg: RowDataPacket | undefined;
+  let verifiedWithAccessCode = false;
 
   if (kodeAkses) {
     const [rows] = await pool.query<RowDataPacket[]>(
@@ -462,12 +579,22 @@ export const checkPsmbStatus = asyncHandler(async (req: Request, res: Response) 
       [identifier, identifier, kodeAkses],
     );
     reg = rows[0];
+    verifiedWithAccessCode = Boolean(reg);
   } else if (tanggalLahir) {
+    // Tolak kombinasi NIK + Tanggal Lahir karena NIK Indonesia memuat tanggal lahir (digit 7-12)
+    if (NIK_REGEX.test(identifier.replace(/\s/g, ''))) {
+      fail(
+        res,
+        400,
+        'Pencarian menggunakan NIK wajib menyertakan Kode Akses. Gunakan Nomor Pendaftaran + Tanggal Lahir untuk melihat ringkasan status.',
+      );
+      return;
+    }
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT id FROM psmb_registrations
-       WHERE (UPPER(no_pendaftaran) = UPPER(?) OR nik = ?) AND tanggal_lahir = ?
+       WHERE UPPER(no_pendaftaran) = UPPER(?) AND tanggal_lahir = ?
        ORDER BY id DESC LIMIT 1`,
-      [identifier, identifier, tanggalLahir],
+      [identifier, tanggalLahir],
     );
     reg = rows[0];
   } else {
@@ -476,12 +603,65 @@ export const checkPsmbStatus = asyncHandler(async (req: Request, res: Response) 
   }
 
   if (!reg) {
-    fail(res, 404, 'Data pendaftaran tidak ditemukan. Periksa kembali Nomor Pendaftaran/NIK dan Tanggal Lahir Anda.');
+    recordIdentifierFailure(lockKey);
+    fail(res, 404, 'Data pendaftaran tidak ditemukan. Periksa kembali Nomor Pendaftaran dan kredensial verifikasi Anda.');
     return;
   }
 
+  clearIdentifierFailure(lockKey);
   const detail = await loadFullRegistrationDetail(Number(reg.id));
-  res.json({ success: true, data: detail });
+  if (!detail) {
+    fail(res, 404, 'Data pendaftaran tidak ditemukan.');
+    return;
+  }
+
+  // Jika diverifikasi dengan Kode Akses: kembalikan detail penuh (kecuali tidak membocorkan ulang bila tidak perlu; pemanggil sudah memegang kode_akses)
+  if (verifiedWithAccessCode) {
+    res.json({ success: true, data: detail });
+    return;
+  }
+
+  // Jika hanya Nomor Pendaftaran + Tanggal Lahir (tanpa Kode Akses):
+  // kembalikan RINGKASAN STATUS SAJA — tanpa kode_akses, tanpa NIK/alamat/kontak/data ortu, dan tanpa URL file privat.
+  const d = detail as Record<string, unknown>;
+  const docs = (detail.documents || []) as RowDataPacket[];
+  const pay = detail.payment as RowDataPacket | null;
+
+  res.json({
+    success: true,
+    data: {
+      limited_view: true,
+      id: d.id,
+      no_pendaftaran: d.no_pendaftaran,
+      nama_lengkap: maskPersonName(String(d.nama_lengkap || '')),
+      jenjang: d.jenjang,
+      masuk_kelas: d.masuk_kelas,
+      program_pendidikan: d.program_pendidikan,
+      tahun_ajaran: d.tahun_ajaran,
+      nama_gelombang: d.nama_gelombang,
+      biaya_pendaftaran: d.biaya_pendaftaran,
+      status: d.status,
+      tanggal_diterima: d.tanggal_diterima,
+      catatan_panitia: d.catatan_panitia,
+      created_at: d.created_at,
+      documents: docs.map((doc) => ({
+        id: doc.id,
+        doc_type: doc.doc_type,
+        status_digital: doc.status_digital,
+        status_fisik: doc.status_fisik,
+        catatan: doc.catatan,
+      })),
+      payment: pay
+        ? {
+            metode_bayar: pay.metode_bayar,
+            status_pembayaran: pay.status_pembayaran,
+            no_kwitansi: pay.no_kwitansi,
+            catatan_verifikasi: pay.catatan_verifikasi,
+          }
+        : null,
+      logs: detail.logs,
+    },
+  });
 });
 
 // POST /api/psmb/public/documents — Upload 1 berkas persyaratan (saat daftar / susulan)
@@ -507,18 +687,35 @@ export const uploadPublicDocument = asyncHandler(async (req: Request, res: Respo
     fail(res, 400, 'Jenis berkas tidak valid');
     return;
   }
+  if (docType === 'formulir') {
+    removePrivateFile(file.filename);
+    fail(res, 409, 'Berkas formulir dikelola otomatis oleh sistem dan tidak dapat ditimpa');
+    return;
+  }
+
+  const verifiedFile = validateAndNormalizePrivateUpload(file);
+  if (!verifiedFile) {
+    fail(res, 400, 'Isi file tidak valid. Unggah file JPG, PNG, WEBP, atau PDF yang asli.');
+    return;
+  }
 
   const reg = await findRegistrationByCredentials(noPendaftaran, kodeAkses);
   if (!reg) {
-    removePrivateFile(file.filename);
+    removePrivateFile(verifiedFile.filename);
     fail(res, 403, 'Nomor Pendaftaran atau Kode Akses tidak valid');
     return;
   }
 
   const [existingRows] = await pool.query<RowDataPacket[]>(
-    'SELECT id, file_path FROM psmb_documents WHERE registration_id = ? AND doc_type = ? LIMIT 1',
+    'SELECT id, file_path, status_digital FROM psmb_documents WHERE registration_id = ? AND doc_type = ? LIMIT 1',
     [reg.id, docType],
   );
+
+  if (existingRows[0]?.status_digital === 'valid') {
+    removePrivateFile(verifiedFile.filename);
+    fail(res, 409, 'Berkas ini sudah diverifikasi valid oleh panitia dan tidak dapat diubah lagi');
+    return;
+  }
 
   if (existingRows[0]?.file_path) {
     removePrivateFile(existingRows[0].file_path);
@@ -534,7 +731,7 @@ export const uploadPublicDocument = asyncHandler(async (req: Request, res: Respo
        file_size = VALUES(file_size),
        status_digital = 'terunggah',
        catatan = NULL`,
-    [reg.id, docType, file.filename, file.originalname.slice(0, 250), file.mimetype, file.size],
+    [reg.id, docType, verifiedFile.filename, file.originalname.slice(0, 250), verifiedFile.mime, file.size],
   );
 
   const [updatedRows] = await pool.query<RowDataPacket[]>(
@@ -576,9 +773,18 @@ export const submitPublicPayment = asyncHandler(async (req: Request, res: Respon
   const kodeAkses = text(req.body?.kode_akses, 20);
   const metodeBayar = isOneOf(PAYMENT_METHODS, req.body?.metode_bayar) ? req.body.metode_bayar : 'transfer';
 
+  let verifiedFile: { filename: string; mime: AllowedImageOrPdfMime } | null = null;
+  if (file) {
+    verifiedFile = validateAndNormalizePrivateUpload(file);
+    if (!verifiedFile) {
+      fail(res, 400, 'Isi file bukti transfer tidak valid. Unggah file JPG, PNG, WEBP, atau PDF yang asli.');
+      return;
+    }
+  }
+
   const reg = await findRegistrationByCredentials(noPendaftaran, kodeAkses);
   if (!reg) {
-    if (file) removePrivateFile(file.filename);
+    if (verifiedFile) removePrivateFile(verifiedFile.filename);
     fail(res, 403, 'Nomor Pendaftaran atau Kode Akses tidak valid');
     return;
   }
@@ -589,13 +795,19 @@ export const submitPublicPayment = asyncHandler(async (req: Request, res: Respon
   );
   const existing = existingRows[0];
 
-  if (existing?.status_pembayaran === 'lunas') {
-    if (file) removePrivateFile(file.filename);
-    fail(res, 400, 'Pembayaran sudah diverifikasi lunas dan tidak dapat diubah');
+  if (existing?.status_pembayaran === 'lunas' || existing?.status_pembayaran === 'menunggu_verifikasi') {
+    if (verifiedFile) removePrivateFile(verifiedFile.filename);
+    fail(
+      res,
+      409,
+      existing.status_pembayaran === 'lunas'
+        ? 'Pembayaran sudah diverifikasi lunas dan tidak dapat diubah'
+        : 'Bukti pembayaran sedang menunggu verifikasi panitia dan tidak dapat ditimpa',
+    );
     return;
   }
 
-  if (metodeBayar === 'transfer' && !file && !existing?.bukti_file_path) {
+  if (metodeBayar === 'transfer' && !verifiedFile && !existing?.bukti_file_path) {
     fail(res, 400, 'Mohon unggah foto atau PDF bukti transfer');
     return;
   }
@@ -605,14 +817,20 @@ export const submitPublicPayment = asyncHandler(async (req: Request, res: Respon
   const nominalTransfer = optionalPositiveInt(req.body?.nominal_transfer, 100000000);
   const tanggalTransfer = parseOptionalDateTime(req.body?.tanggal_transfer);
 
-  if (file && existing?.bukti_file_path) {
+  if (metodeBayar === 'transfer' && (nominalTransfer === null || nominalTransfer <= 0)) {
+    if (verifiedFile) removePrivateFile(verifiedFile.filename);
+    fail(res, 400, 'Nominal transfer wajib berupa angka bulat lebih dari 0');
+    return;
+  }
+
+  if (verifiedFile && existing?.bukti_file_path) {
     removePrivateFile(existing.bukti_file_path);
   }
 
   const nextStatus = metodeBayar === 'transfer' ? 'menunggu_verifikasi' : 'belum_bayar';
-  const storedFile = file ? file.filename : existing?.bukti_file_path ?? null;
+  const storedFile = verifiedFile ? verifiedFile.filename : existing?.bukti_file_path ?? null;
   const storedOrig = file ? file.originalname.slice(0, 250) : existing?.bukti_original_name ?? null;
-  const storedMime = file ? file.mimetype : existing?.bukti_mime_type ?? null;
+  const storedMime = verifiedFile ? verifiedFile.mime : existing?.bukti_mime_type ?? null;
   const storedSize = file ? file.size : existing?.bukti_file_size ?? null;
 
   await pool.query(
@@ -688,15 +906,13 @@ export const servePrivatePsmbFile = asyncHandler(async (req: Request, res: Respo
     return;
   }
 
-  // Cek 1: Bearer JWT (superadmin / admin_psmb)
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const payload = token ? verifyToken(token) : null;
+  // Cek 1: Bearer JWT (verifikasi live DB untuk superadmin / admin_psmb)
+  const payload = await authenticateBearerHeader(req.headers.authorization);
   const isAuthorizedAdmin = Boolean(payload && (payload.role === 'superadmin' || payload.role === 'admin_psmb'));
 
-  // Cek 2: Kredensial pemilik pendaftar (header atau query)
-  const noPendaftaran = text(req.headers['x-psmb-no'] ?? req.query.no, 40);
-  const kodeAkses = text(req.headers['x-psmb-code'] ?? req.query.code, 20);
+  // Cek 2: Kredensial pemilik pendaftar (hanya via HTTP header X-Psmb-No & X-Psmb-Code, menolak query string)
+  const noPendaftaran = text(req.headers['x-psmb-no'], 40);
+  const kodeAkses = text(req.headers['x-psmb-code'], 20);
 
   let storedFilename: string | null = null;
   let mimeType = 'application/octet-stream';
@@ -745,9 +961,16 @@ export const servePrivatePsmbFile = asyncHandler(async (req: Request, res: Respo
     return;
   }
 
-  res.setHeader('Content-Type', mimeType);
-  res.setHeader('Content-Disposition', `inline; filename="${originalName.replace(/"/g, '')}"`);
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  const safeMime = PSMB_ALLOWED_MAGIC_MIMES.includes(mimeType as AllowedImageOrPdfMime)
+    ? mimeType
+    : 'application/octet-stream';
+  const safeFilename = sanitizeDownloadFilename(originalName, 'berkas-psmb');
+
+  res.setHeader('Content-Type', safeMime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', 'sandbox');
+  res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
   res.sendFile(fullPath);
 });
 
@@ -926,9 +1149,12 @@ export const listPSMB = asyncHandler(async (req: Request, res: Response) => {
     [...params, limit, offset],
   );
 
+  // Jangan sertakan kode_akses pendaftar di daftar admin
+  const safeRows = rows.map(({ kode_akses: _omit, ...rest }) => rest);
+
   res.json({
     success: true,
-    data: rows,
+    data: safeRows,
     meta: {
       page,
       limit,
@@ -1260,6 +1486,12 @@ export const adminUploadDocument = asyncHandler(async (req: Request, res: Respon
     return;
   }
 
+  const verifiedFile = validateAndNormalizePrivateUpload(file);
+  if (!verifiedFile) {
+    fail(res, 400, 'Isi file tidak valid. Unggah file JPG, PNG, WEBP, atau PDF yang asli.');
+    return;
+  }
+
   const [existingRows] = await pool.query<RowDataPacket[]>(
     'SELECT file_path FROM psmb_documents WHERE registration_id = ? AND doc_type = ? LIMIT 1',
     [id, docType],
@@ -1282,7 +1514,7 @@ export const adminUploadDocument = asyncHandler(async (req: Request, res: Respon
        status_fisik = 'ada',
        verified_by = VALUES(verified_by),
        verified_at = NOW()`,
-    [id, docType, file.filename, file.originalname.slice(0, 250), file.mimetype, file.size, req.user?.id ?? null],
+    [id, docType, verifiedFile.filename, file.originalname.slice(0, 250), verifiedFile.mime, file.size, req.user?.id ?? null],
   );
 
   res.json({ success: true, message: 'Berkas berhasil diunggah dan ditandai valid' });
@@ -1398,7 +1630,8 @@ export const exportPsmbRegistrations = asyncHandler(async (req: Request, res: Re
   );
 
   if (req.query.format === 'json') {
-    res.json({ success: true, data: rows });
+    const safeRows = rows.map(({ kode_akses: _omit, ...rest }) => rest);
+    res.json({ success: true, data: safeRows });
     return;
   }
 
@@ -1416,9 +1649,14 @@ export const exportPsmbRegistrations = asyncHandler(async (req: Request, res: Re
     'Berkas Fisik', 'Tanggal Daftar',
   ];
 
+  // Netralkan CSV/Spreadsheet Formula Injection (awalan =, +, -, @, tab, CR)
+  const FORMULA_PREFIX = /^[\s]*[=+\-@\t\r]/;
   const csvCell = (val: unknown) => {
     if (val === null || val === undefined) return '';
-    const str = val instanceof Date ? val.toISOString().slice(0, 10) : String(val);
+    let str = val instanceof Date ? val.toISOString().slice(0, 10) : String(val);
+    if (FORMULA_PREFIX.test(str)) {
+      str = `'${str}`;
+    }
     return `"${str.replace(/"/g, '""')}"`;
   };
 

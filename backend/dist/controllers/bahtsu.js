@@ -62,7 +62,12 @@ exports.createBahtsu = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         (0, validate_1.fail)(res, 400, 'Judul dan pembahasan bahtsu masail wajib diisi');
         return;
     }
-    const [result] = await connection_1.default.query('INSERT INTO bahtsu_masail (judul, kategori, tahun, deskripsi, file_url) VALUES (?, ?, ?, ?, ?)', [judul, kategori, tahun, deskripsi, (0, validate_1.text)(body.file_url, 500) || null]);
+    const fileUrl = (0, validate_1.text)(body.file_url, 500) || null;
+    if (fileUrl && !(0, validate_1.isSafeAssetUrl)(fileUrl)) {
+        (0, validate_1.fail)(res, 400, 'URL dokumen tidak valid');
+        return;
+    }
+    const [result] = await connection_1.default.query('INSERT INTO bahtsu_masail (judul, kategori, tahun, deskripsi, file_url) VALUES (?, ?, ?, ?, ?)', [judul, kategori, tahun, deskripsi, fileUrl]);
     res.status(201).json({
         success: true,
         message: 'Data Bahtsu Masail berhasil ditambahkan',
@@ -102,8 +107,13 @@ exports.updateBahtsu = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         params.push(deskripsi);
     }
     if (body.file_url !== undefined) {
+        const fileUrl = (0, validate_1.text)(body.file_url, 500) || null;
+        if (fileUrl && !(0, validate_1.isSafeAssetUrl)(fileUrl)) {
+            (0, validate_1.fail)(res, 400, 'URL dokumen tidak valid');
+            return;
+        }
         fields.push('file_url = ?');
-        params.push((0, validate_1.text)(body.file_url, 500) || null);
+        params.push(fileUrl);
     }
     if (fields.length === 0) {
         (0, validate_1.fail)(res, 400, 'Tidak ada data yang diubah');

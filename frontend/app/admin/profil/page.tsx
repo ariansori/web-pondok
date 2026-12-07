@@ -46,6 +46,8 @@ import {
   deleteFilosofi,
   uploadMedia,
   getMediaUrl,
+  getSafeExternalUrl,
+  getSafeGoogleMapsEmbedUrl,
   getErrorMessage,
   StatItem,
   StatInput,
@@ -1419,13 +1421,13 @@ export default function AdminProfilPage() {
             </div>
 
             {/* Pratinjau Peta di Admin */}
-            {profil.google_maps_embed && (
+            {getSafeGoogleMapsEmbedUrl(profil.google_maps_embed) && (
               <div className="rounded-2xl border border-gray-200 overflow-hidden bg-gray-50">
                 <div className="px-4 py-2 bg-gray-100 border-b border-gray-200 flex items-center justify-between text-xs text-gray-600 font-semibold">
                   <span>Pratinjau Peta Interaktif</span>
                   {profil.google_maps_url && (
                     <a
-                      href={profil.google_maps_url}
+                      href={getSafeExternalUrl(profil.google_maps_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-green-700 hover:underline flex items-center gap-1 text-[11px]"
@@ -1436,10 +1438,12 @@ export default function AdminProfilPage() {
                 </div>
                 <div className="w-full h-52 sm:h-64">
                   <iframe
-                    src={profil.google_maps_embed}
+                    src={getSafeGoogleMapsEmbedUrl(profil.google_maps_embed)}
                     title="Pratinjau Google Maps"
                     className="w-full h-full border-0"
                     loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    sandbox="allow-scripts allow-same-origin allow-popups"
                   />
                 </div>
               </div>

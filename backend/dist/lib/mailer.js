@@ -53,7 +53,17 @@ function getTransporter() {
     });
     return cachedTransporter;
 }
+function escapeHtml(input) {
+    return String(input)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 function buildOtpHtml(otpCode, nama) {
+    const safeNama = escapeHtml(nama);
+    const safeOtp = escapeHtml(otpCode);
     return `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e5e7eb; box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
       <div style="background: linear-gradient(135deg, #0D5C2B, #169645); padding: 32px 24px; text-align: center; color: #ffffff;">
@@ -64,10 +74,10 @@ function buildOtpHtml(otpCode, nama) {
 
       <div style="padding: 32px 24px;">
         <p style="font-size: 15px; color: #374151; margin-top: 0;">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
-        <p style="font-size: 14px; color: #4b5563; line-height: 1.6;">Yth. <strong>${nama}</strong>,<br/>Berikut adalah kode verifikasi 2FA (One-Time Password) untuk masuk ke panel administrasi website resmi PP Al-Fatich:</p>
+        <p style="font-size: 14px; color: #4b5563; line-height: 1.6;">Yth. <strong>${safeNama}</strong>,<br/>Berikut adalah kode verifikasi 2FA (One-Time Password) untuk masuk ke panel administrasi website resmi PP Al-Fatich:</p>
 
         <div style="background-color: #f0fdf4; border: 2px dashed #169645; border-radius: 12px; padding: 20px; text-align: center; margin: 28px 0;">
-          <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0D5C2B; font-family: monospace;">${otpCode}</span>
+          <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0D5C2B; font-family: monospace;">${safeOtp}</span>
           <p style="margin: 8px 0 0; font-size: 12px; color: #059669; font-weight: 600;">Berlaku selama 10 menit</p>
         </div>
 

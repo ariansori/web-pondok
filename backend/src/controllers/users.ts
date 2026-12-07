@@ -76,6 +76,8 @@ export const updateUser = asyncHandler(async (req: Request, res: Response) => {
     const fields: string[] = [];
     const params: (string | number | boolean)[] = [];
 
+    let shouldRevokeSessions = false;
+
     if (nama !== undefined) {
         const value = text(nama, 100);
         if (!value) {
@@ -96,6 +98,7 @@ export const updateUser = asyncHandler(async (req: Request, res: Response) => {
         }
         fields.push('role = ?');
         params.push(role);
+        shouldRevokeSessions = true;
     }
     if (aktif !== undefined) {
         if (id === PRIMARY_SUPERADMIN_ID && !aktif) {
@@ -104,6 +107,7 @@ export const updateUser = asyncHandler(async (req: Request, res: Response) => {
         }
         fields.push('aktif = ?');
         params.push(Boolean(aktif));
+        if (!aktif) shouldRevokeSessions = true;
     }
     if (password !== undefined && password !== '') {
         if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
@@ -112,6 +116,7 @@ export const updateUser = asyncHandler(async (req: Request, res: Response) => {
         }
         fields.push('password = ?');
         params.push(await hashPassword(password));
+        shouldRevokeSessions = true;
     }
 
     if (fields.length === 0) {
@@ -119,10 +124,25 @@ export const updateUser = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
-    const [result] = await pool.query<ResultSetHeader>(
-        `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = ?`,
-        [...params, id],
-    );
+    let result: ResultSetHeader;
+    try {
+        const extra = shouldRevokeSessions ? ', token_version = token_version + 1' : '';
+        const [resHeader] = await pool.query<ResultSetHeader>(
+            `UPDATE users SET ${fields.join(', ')}${extra}, updated_at = NOW() WHERE id = ?`,
+            [...params, id],
+        );
+        result = resHeader;
+    } catch (err) {
+        if ((err as { code?: string }).code === 'ER_BAD_FIELD_ERROR' && shouldRevokeSessions) {
+            const [resHeader] = await pool.query<ResultSetHeader>(
+                `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = ?`,
+                [...params, id],
+            );
+            result = resHeader;
+        } else {
+            throw err;
+        }
+    }
     if (result.affectedRows === 0) {
         fail(res, 404, 'Pengguna tidak ditemukan');
         return;

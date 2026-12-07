@@ -28,3 +28,29 @@ export const isHttpUrl = (value: string): boolean => {
         return false;
     }
 };
+
+/**
+ * URL media/lampiran aman: path relatif lokal (/uploads/... atau /images/...) atau http(s)://.
+ * Menolak protocol-relative (//evil.com), javascript:, data:, vbscript:, dll.
+ */
+export const isSafeAssetUrl = (value: string): boolean => {
+    const trimmed = value.trim();
+    if (!trimmed) return true;
+    if (trimmed.startsWith('//')) return false;
+    if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/images/')) return true;
+    return isHttpUrl(trimmed);
+};
+
+/** Hanya URL embed Google Maps resmi (https). */
+export const isSafeGoogleMapsEmbedUrl = (value: string): boolean => {
+    const trimmed = value.trim();
+    if (!trimmed) return true;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:') return false;
+        const allowedHosts = new Set(['www.google.com', 'maps.google.com', 'google.com']);
+        return allowedHosts.has(parsed.hostname.toLowerCase()) && parsed.pathname.startsWith('/maps');
+    } catch {
+        return false;
+    }
+};

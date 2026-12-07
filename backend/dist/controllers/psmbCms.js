@@ -11,6 +11,29 @@ const multer_1 = __importDefault(require("multer"));
 const connection_1 = __importDefault(require("../db/connection"));
 const errorHandler_1 = require("../middleware/errorHandler");
 const validate_1 = require("../lib/validate");
+const fileMagic_1 = require("../lib/fileMagic");
+const CMS_ALLOWED_MAGIC_MIMES = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+];
+function isSafeCmsAssetUrl(raw) {
+    const val = raw.trim();
+    if (!val)
+        return true;
+    if (val.startsWith('//'))
+        return false;
+    if (val.startsWith('/uploads/') || val.startsWith('/images/'))
+        return true;
+    try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    }
+    catch {
+        return false;
+    }
+}
 const JENJANG_LIST = ['RA', 'MI', 'MTs', 'MA', 'MADIN', 'MQ'];
 const FEE_PROGRAMS = ['reguler', 'terpadu', 'mukim_pesantren', 'semua'];
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,7 +87,7 @@ const cmsUploadStorage = multer_1.default.diskStorage({
         cb(null, PSMB_PUBLIC_MEDIA_DIR);
     },
     filename: (_req, file, cb) => {
-        const ext = CMS_ALLOWED_MIMES[file.mimetype] || path_1.default.extname(file.originalname).toLowerCase() || '.bin';
+        const ext = CMS_ALLOWED_MIMES[file.mimetype] || '.bin';
         cb(null, `${Date.now()}-${crypto_1.default.randomUUID()}${ext}`);
     },
 });
@@ -306,10 +329,27 @@ exports.updatePsmbCms = (0, errorHandler_1.asyncHandler)(async (req, res) => {
         : body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
             ? body.settings
             : body;
+    const URL_CMS_KEYS = new Set(['brosur_url', 'brochure_url', 'hero_image_url']);
     for (const [key, value] of Object.entries(updates)) {
         const cleanKey = (0, validate_1.text)(key, 100);
         if (!cleanKey || value === undefined)
             continue;
+        // Validasi URL pada field media CMS agar menolak javascript:, data:, dan protocol-relative //
+        if (URL_CMS_KEYS.has(cleanKey) && typeof value === 'string' && !isSafeCmsAssetUrl(value)) {
+            (0, validate_1.fail)(res, 400, `URL pada "${cleanKey}" tidak valid (hanya http/https atau path /uploads/)`);
+            return;
+        }
+        if (cleanKey === 'lembaga_items' && Array.isArray(value)) {
+            for (const item of value) {
+                if (item && typeof item === 'object') {
+                    const pamflet = item.pamflet_url;
+                    if (typeof pamflet === 'string' && !isSafeCmsAssetUrl(pamflet)) {
+                        (0, validate_1.fail)(res, 400, 'URL pamflet lembaga tidak valid (hanya http/https atau path /uploads/)');
+                        return;
+                    }
+                }
+            }
+        }
         const serialized = value === null
             ? ''
             : typeof value === 'object'
@@ -338,13 +378,45 @@ const uploadPsmbCmsMedia = (req, res) => {
             (0, validate_1.fail)(res, 400, 'Tidak ada file yang diunggah');
             return;
         }
+        const detected = (0, fileMagic_1.validateUploadedFileMagic)(req.file.path, CMS_ALLOWED_MAGIC_MIMES);
+        if (!detected) {
+            try {
+                if (fs_1.default.existsSync(req.file.path))
+                    fs_1.default.unlinkSync(req.file.path);
+            }
+            catch {
+                // ignore
+            }
+            (0, validate_1.fail)(res, 400, 'Isi media CMS tidak cocok dengan format JPG, PNG, WEBP, atau PDF yang valid');
+            return;
+        }
+        let finalFilename = req.file.filename;
+        const currentExt = path_1.default.extname(finalFilename).toLowerCase();
+        if (currentExt !== detected.ext) {
+            const renamed = `${finalFilename.slice(0, currentExt ? -currentExt.length : undefined)}${detected.ext}`;
+            try {
+                fs_1.default.renameSync(req.file.path, path_1.default.join(PSMB_PUBLIC_MEDIA_DIR, renamed));
+                finalFilename = renamed;
+            }
+            catch {
+                try {
+                    if (fs_1.default.existsSync(req.file.path))
+                        fs_1.default.unlinkSync(req.file.path);
+                }
+                catch {
+                    // ignore
+                }
+                (0, validate_1.fail)(res, 500, 'Gagal memproses file media CMS');
+                return;
+            }
+        }
         res.json({
             success: true,
             message: 'Media CMS berhasil diunggah',
             data: {
-                url: `/uploads/psmb/${req.file.filename}`,
-                filename: req.file.filename,
-                mimetype: req.file.mimetype,
+                url: `/uploads/psmb/${finalFilename}`,
+                filename: finalFilename,
+                mimetype: detected.mime,
                 size: req.file.size,
             },
         });
