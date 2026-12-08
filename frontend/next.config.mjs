@@ -12,6 +12,8 @@ function resolveApiOrigin() {
 
 function buildRemotePatterns() {
   const patterns = [
+    { protocol: 'https', hostname: '**.ppalfatich.com' },
+    { protocol: 'https', hostname: 'ppalfatich.com' },
     { protocol: 'https', hostname: '**.alfatich.ponpes.id' },
     { protocol: 'https', hostname: 'alfatich.ponpes.id' },
     { protocol: 'https', hostname: 'img.youtube.com' },
@@ -40,7 +42,18 @@ const apiOrigin = resolveApiOrigin();
 const connectSources = ["'self'", apiOrigin, isDev ? 'http://localhost:* http://127.0.0.1:* ws://localhost:*' : '']
   .filter(Boolean)
   .join(' ');
-const imgSources = ["'self'", 'data:', 'blob:', apiOrigin, 'https://img.youtube.com', 'https://i.ytimg.com', 'https://*.alfatich.ponpes.id', isDev ? 'http://localhost:* http://127.0.0.1:*' : '']
+const imgSources = [
+  "'self'",
+  'data:',
+  'blob:',
+  apiOrigin,
+  'https://img.youtube.com',
+  'https://i.ytimg.com',
+  'https://ppalfatich.com',
+  'https://*.ppalfatich.com',
+  'https://*.alfatich.ponpes.id',
+  isDev ? 'http://localhost:* http://127.0.0.1:*' : '',
+]
   .filter(Boolean)
   .join(' ');
 
@@ -60,6 +73,9 @@ const cspHeader = [
 
 const nextConfig = {
   poweredByHeader: false,
+  experimental: {
+    turbopackPluginRuntimeStrategy: 'workerThreads',
+  },
   images: {
     remotePatterns: buildRemotePatterns(),
   },
