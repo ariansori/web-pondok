@@ -7,6 +7,7 @@ import compression from 'compression';
 import path from 'path';
 
 import { errorHandler } from './middleware/errorHandler';
+import { runStartupMigrations } from './db/migrate';
 import profilRoutes from './routes/profil';
 import lembagaRoutes from './routes/lembaga';
 import agendaRoutes from './routes/agenda';
@@ -134,9 +135,22 @@ app.use((_req, res) => {
 app.use(errorHandler);
 
 // ── Start Server ──
-app.listen(PORT, () => {
-  console.log(`✅ Al-Fatich API server running on http://localhost:${PORT}`);
-  console.log(`   Environment: ${process.env.NODE_ENV || 'development'}`);
-});
+async function startServer() {
+  try {
+    await runStartupMigrations();
+  } catch (err) {
+    console.error('❌ [Auto-Migrate] Gagal saat startup:', (err as Error).message);
+    if (process.env.MIGRATE_STRICT === 'true') {
+      process.exit(1);
+    }
+  }
+
+  app.listen(PORT, () => {
+    console.log(`✅ Al-Fatich API server running on http://localhost:${PORT}`);
+    console.log(`   Environment: ${process.env.NODE_ENV || 'development'}`);
+  });
+}
+
+startServer();
 
 export default app;

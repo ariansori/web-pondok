@@ -11,6 +11,7 @@ const morgan_1 = __importDefault(require("morgan"));
 const compression_1 = __importDefault(require("compression"));
 const path_1 = __importDefault(require("path"));
 const errorHandler_1 = require("./middleware/errorHandler");
+const migrate_1 = require("./db/migrate");
 const profil_1 = __importDefault(require("./routes/profil"));
 const lembaga_1 = __importDefault(require("./routes/lembaga"));
 const agenda_1 = __importDefault(require("./routes/agenda"));
@@ -113,9 +114,21 @@ app.use((_req, res) => {
 // ── Error Handler ──
 app.use(errorHandler_1.errorHandler);
 // ── Start Server ──
-app.listen(PORT, () => {
-    console.log(`✅ Al-Fatich API server running on http://localhost:${PORT}`);
-    console.log(`   Environment: ${process.env.NODE_ENV || 'development'}`);
-});
+async function startServer() {
+    try {
+        await (0, migrate_1.runStartupMigrations)();
+    }
+    catch (err) {
+        console.error('❌ [Auto-Migrate] Gagal saat startup:', err.message);
+        if (process.env.MIGRATE_STRICT === 'true') {
+            process.exit(1);
+        }
+    }
+    app.listen(PORT, () => {
+        console.log(`✅ Al-Fatich API server running on http://localhost:${PORT}`);
+        console.log(`   Environment: ${process.env.NODE_ENV || 'development'}`);
+    });
+}
+startServer();
 exports.default = app;
 //# sourceMappingURL=index.js.map

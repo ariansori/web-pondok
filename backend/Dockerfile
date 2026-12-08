@@ -9,8 +9,8 @@ RUN if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi
 # Copy source
 COPY . .
 
-# Build TypeScript
-RUN bun run build
+# Build TypeScript & salin file migrasi SQL ke dist/
+RUN bunx tsc && bun scripts/copy-migrations.js
 
 # Production image (non-root)
 FROM oven/bun:1-slim AS production
